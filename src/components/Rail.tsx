@@ -35,12 +35,16 @@ export function useWhere() {
         return next.active === was.active && next.top === was.top && next.mid === was.mid ? was : next
       })
     }
+    // Measure at most once per frame.
+    let frame = 0
+    const queue = () => (frame ||= requestAnimationFrame(() => ((frame = 0), read())))
     read()
-    window.addEventListener("scroll", read, { passive: true })
-    window.addEventListener("resize", read)
+    window.addEventListener("scroll", queue, { passive: true })
+    window.addEventListener("resize", queue)
     return () => {
-      window.removeEventListener("scroll", read)
-      window.removeEventListener("resize", read)
+      cancelAnimationFrame(frame)
+      window.removeEventListener("scroll", queue)
+      window.removeEventListener("resize", queue)
     }
   }, [])
   return where

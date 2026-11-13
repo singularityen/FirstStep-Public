@@ -23,22 +23,42 @@ export function proximity(host: HTMLElement, letters: Element[], radius = 240) {
     })
   }
   let at = NaN
-  const move = (e: PointerEvent) => {
-    if (e.pointerType !== "mouse") return
+  let last: PointerEvent | undefined
+  let frame = 0
+  // Letters currently pushed; letters outside the radius that are already home get no new tween.
+  const pushed = new Set<number>()
+  const apply = () => {
+    frame = 0
+    const e = last!
     if (window.scrollY !== at) (measure(), (at = window.scrollY))
     letters.forEach((el, i) => {
       const dx = homes[i].x - e.clientX
       const dy = homes[i].y - e.clientY
       const far = Math.hypot(dx, dy) || 1
       const pull = Math.max(0, 1 - far / radius) ** 2
+      if (!pull && !pushed.has(i)) return
+      if (pull) pushed.add(i)
+      else pushed.delete(i)
       const push = radius * 0.34 * pull
       gsap.to(el, { x: (dx / far) * push, y: (dy / far) * push, rotation: gsap.utils.clamp(-22, 22, dx * 0.16) * pull, scale: 1 + 0.12 * pull, duration: 0.4, ease: "power3.out", overwrite: "auto" })
     })
   }
-  const rest = () => gsap.to(letters, { x: 0, y: 0, rotation: 0, scale: 1, duration: 1.1, ease: "elastic.out(1, 0.4)", overwrite: "auto" })
+  // One pass per frame, however often the pointer reports.
+  const move = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse") return
+    last = e
+    frame ||= requestAnimationFrame(apply)
+  }
+  const rest = () => {
+    cancelAnimationFrame(frame)
+    frame = 0
+    pushed.clear()
+    gsap.to(letters, { x: 0, y: 0, rotation: 0, scale: 1, duration: 1.1, ease: "elastic.out(1, 0.4)", overwrite: "auto" })
+  }
   host.addEventListener("pointermove", move)
   host.addEventListener("pointerleave", rest)
   return () => {
+    cancelAnimationFrame(frame)
     host.removeEventListener("pointermove", move)
     host.removeEventListener("pointerleave", rest)
   }
