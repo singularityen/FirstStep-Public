@@ -3,28 +3,28 @@ import { motionOk } from "@/lib/gsap"
 
 const WorldStack = lazy(() => import("@/components/WorldStack"))
 
-// Every section is its own world: one flat color and one shader that answers the pointer.
-// Put <World> first inside a `sheet` (or any `relative isolate`) section.
-export type WorldKind = "hero" | "paper" | "deck" | "heat" | "bench" | "timer" | "foot"
+// Every section is its own world: a flat field and one shader that answers the pointer.
+// Put <World> first inside a `relative isolate` section.
+export type WorldKind = "stage" | "dots" | "grid" | "scribble" | "ruled" | "timer" | "foot"
 
 // Flat fallbacks: what you see with no GPU, with reduced motion, and while the shader chunk loads.
 const STILL: Record<WorldKind, string> = {
-  hero: "radial-gradient(60% 50% at 75% 35%, #ff4a1c 0%, transparent 60%), #2340ff",
-  paper: "linear-gradient(#2340ff22 1px, transparent 1px) 0 0 / 100% 3rem, linear-gradient(90deg, #2340ff22 1px, transparent 1px) 0 0 / 3rem 100%, #e9edff",
-  deck: "radial-gradient(70% 60% at 20% 80%, #131a5c, transparent 65%), #0a0a0f",
-  heat: "radial-gradient(70% 60% at 80% 100%, #ff7a55, transparent 65%), #ff4a1c",
-  bench: "radial-gradient(110% 60% at 50% 0%, #2340ff, transparent 70%), #0b1038",
-  timer: "radial-gradient(50% 50% at 50% 50%, #141a52, transparent 70%), #0a0a0f",
-  foot: "radial-gradient(80% 70% at 50% 110%, #2340ff, transparent 65%), #0a0a0f",
+  stage: "#ffc61a",
+  dots: "radial-gradient(#3a3a41 1.5px, transparent 1.6px) 0 0 / 22px 22px, #1d1d20",
+  grid: "radial-gradient(#a9a9ae 1.4px, transparent 1.5px) 0 0 / 34px 34px, #ececec",
+  scribble: "#ffc61a",
+  ruled: "repeating-linear-gradient(#ffffff 0 39px, #d6d6da 39px 40px)",
+  timer: "#1d1d20",
+  foot: "#1d1d20",
 }
 
-export function World({ kind, power = 0, hot = false }: { kind: WorldKind; power?: number; hot?: boolean }) {
+export function World({ kind, power = 0 }: { kind: WorldKind; power?: number }) {
   const [gpu, setGpu] = useState(motionOk)
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" style={{ background: STILL[kind] }}>
       {gpu && (
         <Suspense fallback={null}>
-          <WorldStack kind={kind} power={power} hot={hot} onFail={() => setGpu(false)} />
+          <WorldStack kind={kind} power={power} onFail={() => setGpu(false)} />
         </Suspense>
       )}
     </div>

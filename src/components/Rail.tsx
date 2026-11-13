@@ -13,11 +13,11 @@ const STOPS = [
 export type Where = { active: string; top: "light" | "dark"; mid: "light" | "dark" }
 
 // Which section is under the middle of the screen, and whether the sections under the
-// top edge and the middle are light or dark, so fixed chrome can stay readable on every world.
+// top edge and the middle are light or dark, so fixed chrome stays readable on every world.
 export function useWhere() {
-  const [where, setWhere] = useState<Where>({ active: "top", top: "dark", mid: "dark" })
+  const [where, setWhere] = useState<Where>({ active: "top", top: "light", mid: "light" })
   useEffect(() => {
-    // Sheets overlap, so the last match in page order is the one on top.
+    // Pinned sections and the band overlap their neighbours, so the last match in page order wins.
     const at = (y: number) => {
       let hit: HTMLElement | undefined
       for (const el of document.querySelectorAll<HTMLElement>("main [data-tone], footer[data-tone]")) {
@@ -26,12 +26,12 @@ export function useWhere() {
       }
       return hit
     }
-    const tone = (el?: HTMLElement) => (el?.dataset.tone === "light" ? "light" : "dark")
+    const tone = (el?: HTMLElement) => (el?.dataset.tone === "dark" ? "dark" : "light")
     const read = () => {
       const mid = at(window.innerHeight / 2)
       const top = at(36)
       setWhere((was) => {
-        const next: Where = { active: mid?.id || was.active, top: tone(top), mid: tone(mid) }
+        const next: Where = { active: (mid?.id && STOPS.some((s) => s.id === mid.id) ? mid.id : "") || was.active, top: tone(top), mid: tone(mid) }
         return next.active === was.active && next.top === was.top && next.mid === was.mid ? was : next
       })
     }
@@ -50,19 +50,20 @@ export function useWhere() {
   return where
 }
 
-// Dots down the right edge: where you are, and a way to jump.
+// A small staircase down the right edge: one tread per section, the current one in yellow.
 export function Rail({ where }: { where: Where }) {
+  const at = STOPS.findIndex((s) => s.id === where.active)
   return (
     <TooltipProvider delayDuration={0}>
-      <nav
-        aria-label="Sections"
-        className={cn("fixed top-1/2 right-4 z-[60] hidden -translate-y-1/2 flex-col items-center gap-1 transition-colors duration-300 md:flex", where.mid === "light" ? "text-ink" : "text-white")}
-      >
-        {STOPS.map((s) => (
+      <nav aria-label="Sections" className={cn("fixed top-1/2 right-4 z-[60] hidden -translate-y-1/2 flex-col items-end gap-1.5 transition-colors duration-300 md:flex", where.mid === "dark" ? "text-paper" : "text-graphite")}>
+        {STOPS.map((s, i) => (
           <Tooltip key={s.id}>
             <TooltipTrigger asChild>
-              <a href={`#${s.id}`} aria-label={s.label} aria-current={where.active === s.id ? "true" : undefined} className="group grid w-6 place-items-center py-1.5">
-                <span className={cn("w-2 rounded-full bg-current transition-all duration-300 group-hover:w-3", where.active === s.id ? "h-8" : "h-2 opacity-50 group-hover:opacity-100")} />
+              <a href={`#${s.id}`} aria-label={s.label} aria-current={i === at ? "true" : undefined} className="group grid h-4 place-items-center justify-items-end">
+                <span
+                  className={cn("block h-1.5 transition-[width,background-color] duration-300 group-hover:w-9", i === at ? "w-9 bg-pencil" : i < at ? "bg-current" : "bg-current opacity-40")}
+                  style={i === at ? undefined : { width: `${0.5 + i * 0.35}rem` }}
+                />
               </a>
             </TooltipTrigger>
             <TooltipContent side="left">{s.label}</TooltipContent>

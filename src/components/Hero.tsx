@@ -1,107 +1,130 @@
-import { useEffect, useRef } from "react"
-import { ArrowDown, ArrowRight } from "lucide-react"
-import { motion } from "motion/react"
-import { Avatar } from "@originkit/avatars/react"
-import { Button } from "@/components/ui/button"
-import { Magnetic } from "@/components/spring"
+import { useRef, useState, type ComponentProps, type CSSProperties, type FormEvent } from "react"
+import { useLenis } from "lenis/react"
+import { Button } from "@astryxdesign/core/Button"
+import { DateInput } from "@astryxdesign/core/DateInput"
+import { ProgressBar } from "@astryxdesign/core/ProgressBar"
+import { TextInput } from "@astryxdesign/core/TextInput"
 import { World } from "@/components/World"
-import { QUESTIONS } from "@/lib/state"
-import { gsap, SplitText, useGSAP, MOTION_OK, proximity } from "@/lib/gsap"
+import type { Bench } from "@/components/Workbench"
+import { gsap, SplitText, useGSAP, MOTION_OK } from "@/lib/gsap"
+import { daysLeft, dueLabel, progress } from "@/lib/state"
 
-// `ready` flips when the preloader has lifted; the intro waits for it.
-export function Hero({ ready, started }: { ready: boolean; started: boolean }) {
+type Iso = NonNullable<ComponentProps<typeof DateInput>["value"]>
+const today = () => new Date().toLocaleDateString("en-CA") as Iso
+
+// First screen: the promise on the left, and on a yellow stage cut like a stair step,
+// the real first question of the tool. Scrolling away opens the step until the yellow
+// is the whole floor.
+export function Hero({ ready, state, set }: Bench & { ready: boolean }) {
   const root = useRef<HTMLElement>(null)
-  const intro = useRef<gsap.core.Timeline>(null)
 
   useGSAP(
     () => {
       const mm = gsap.matchMedia()
-      mm.add(MOTION_OK, () => {
-        const split = SplitText.create(".hero-in", { type: "chars" })
-        let off = () => {}
-        intro.current = gsap
-          .timeline({ paused: true, defaults: { ease: "power4.out" } })
-          .from(split.chars, { yPercent: 120, rotation: 8, duration: 0.9, stagger: 0.022 })
-          // The highlighter swipe behind the middle line.
-          .from(".hero-mark", { scaleX: 0, duration: 0.7, ease: "power3.inOut" }, 0.35)
-          .from(".hero-fade", { autoAlpha: 0, y: 24, duration: 0.8, stagger: 0.1 }, "-=0.7")
-          .from(".hero-buddy", { scale: 0, rotation: -30, duration: 0.9, ease: "back.out(2)" }, "-=0.8")
-          // Once the letters have landed they stop being masked and start dodging the pointer.
-          .add(() => {
-            gsap.set(".hero-line", { overflow: "visible" })
-            off = proximity(root.current!.querySelector("h1")!, split.chars)
-          })
+      mm.add({ ok: MOTION_OK, wide: "(min-width: 768px)" }, (ctx) => {
+        const { ok, wide } = ctx.conditions!
+        if (!ok) return
+        const lines = SplitText.create(".hero-h", { type: "lines,words", mask: "lines", linesClass: "cut" })
+        const intro = gsap.timeline({ paused: true, defaults: { ease: "expo.out" } })
+        intro
+          .from(lines.lines, { yPercent: 105, duration: 1.1, stagger: 0.09 })
+          .fromTo(".hero-stage", { "--T": "100%" }, { "--T": "44%", duration: 1.1, ease: "power4.inOut" }, 0.1)
+          .from(".hero-ui", { scale: 1.12, yPercent: 30, autoAlpha: 0, duration: 1.1 }, 0.45)
+          .from(".hero-in", { y: 24, autoAlpha: 0, duration: 0.8, stagger: 0.08 }, 0.5)
+        if (ready) intro.play()
 
-        // Leaving: the lines swing apart like doors and the whole block sinks back
-        // while the next sheet slides over it.
-        const out = { trigger: root.current, start: "top top", end: "bottom top", scrub: 0.6 }
-        gsap.utils.toArray<HTMLElement>(".hero-line").forEach((line, i) =>
-          gsap.to(line, { xPercent: i % 2 ? 22 : -22, rotation: i % 2 ? 5 : -5, ease: "none", scrollTrigger: out }),
-        )
-        gsap.to(".hero-inner", { scale: 0.86, yPercent: 14, autoAlpha: 0.25, ease: "none", scrollTrigger: out })
+        // Each word climbs a step when the pointer touches it.
+        const hop = (e: Event) => gsap.to(e.currentTarget, { y: "-0.14em", duration: 0.24, ease: "steps(3)", overwrite: true })
+        const drop = (e: Event) => gsap.to(e.currentTarget, { y: 0, duration: 0.3, ease: "steps(3)", overwrite: true })
+        lines.words.forEach((w) => (w.addEventListener("pointerenter", hop), w.addEventListener("pointerleave", drop)))
 
-        // The buddy keeps asking.
-        const asks = gsap.timeline({ repeat: -1, delay: 3 })
-        QUESTIONS.forEach((q) =>
-          asks.to(".hero-ask", { duration: 1, scrambleText: { text: q, chars: "lowerCase", speed: 0.5 } }, "+=2.6"),
-        )
-        return () => (off(), split.revert())
+        // Desktop: the step opens out to the whole hero as it scrolls away.
+        if (wide) {
+          gsap.fromTo(
+            ".hero-stage",
+            { "--L": "38%", "--T": "44%", "--r": "3.5rem", "--tw": "9rem" },
+            { "--L": "0%", "--T": "0%", "--r": "0rem", "--tw": "0rem", ease: "none", immediateRender: false, scrollTrigger: { trigger: root.current, start: "top top", end: "bottom 30%", scrub: 0.4 } },
+          )
+          gsap.to(".hero-ui", { yPercent: -18, ease: "none", scrollTrigger: { trigger: root.current, start: "top top", end: "bottom top", scrub: 0.4 } })
+        }
+
+        return () => {
+          lines.words.forEach((w) => (w.removeEventListener("pointerenter", hop), w.removeEventListener("pointerleave", drop)))
+          lines.revert()
+        }
       })
     },
-    { scope: root },
+    { scope: root, dependencies: [ready], revertOnUpdate: true },
   )
 
-  useEffect(() => {
-    if (ready) intro.current?.play()
-  }, [ready])
-
   return (
-    <section ref={root} id="top" data-tone="dark" className="relative isolate flex min-h-svh flex-col overflow-hidden px-5 pt-28 pb-20 md:px-10">
-      <World kind="hero" />
-      <div className="hero-inner flex flex-1 origin-bottom flex-col justify-end">
-        <div className="hero-buddy absolute top-24 right-5 z-10 md:top-28 md:right-10">
-          {/* Grab the buddy and fling it: it springs back to its corner. */}
-          <motion.div
-            drag
-            dragSnapToOrigin
-            dragElastic={0.6}
-            whileDrag={{ scale: 1.12, rotate: -8 }}
-            whileHover={{ rotate: 4 }}
-            className="flex touch-none flex-col items-end gap-3"
-            data-cursor="Drag"
-          >
-            <p aria-hidden className="hero-ask max-w-56 rounded-2xl rounded-br-none bg-white px-4 py-3 text-sm font-semibold text-ink md:max-w-64 md:text-base">
-              What do you need to turn in?
-            </p>
-            <Avatar style="buddies" name="First Step" size={112} label="First Step buddy" />
-          </motion.div>
-        </div>
-
-        <p className="hero-fade mb-8 max-w-md text-lg font-medium text-pretty md:text-xl">
-          Big project, far deadline, no idea where to begin? You break it down. First Step only asks the questions and runs the clock.
+    <section ref={root} id="top" data-tone="light" className="relative isolate flex min-h-svh flex-col overflow-clip bg-paper pt-28 md:block md:pt-36">
+      <div className="relative z-10 px-5 md:px-10">
+        <h1 className="hero-h display max-w-[11ch] text-[clamp(2.6rem,0.6rem+6.4vw,7.75rem)] text-balance text-graphite">Start before you feel ready.</h1>
+        <p className="hero-in mt-8 max-w-[34ch] text-lg leading-snug md:max-w-[30vw] md:text-xl">
+          First Step is a free tool for big school projects. It asks the questions, you write the small pieces, and a ten-minute timer gets you going today.
         </p>
-        <h1 className="display text-[min(12.5vw,20svh)]">
-          <span className="hero-line block overflow-hidden py-[0.05em]"><span className="hero-in block">Start</span></span>
-          <span className="hero-line relative isolate block w-fit overflow-hidden py-[0.05em]">
-            <span aria-hidden className="hero-mark absolute inset-x-[-0.07em] top-[0.09em] bottom-[0.05em] -z-10 origin-left -rotate-1 bg-flame" />
-            <span className="hero-in block">before you</span>
-          </span>
-          <span className="hero-line block overflow-hidden py-[0.05em]"><span className="hero-in block">feel ready.</span></span>
-        </h1>
+      </div>
 
-        <div className="mt-8 flex flex-wrap items-center gap-4">
-          <Magnetic className="hero-fade">
-            <Button asChild className="h-14 rounded-full px-8 text-base font-bold" data-cursor="Go">
-              <a href="#bench">{started ? "Back to your project" : "Start a project"} <ArrowRight /></a>
-            </Button>
-          </Magnetic>
-          <Magnetic className="hero-fade" strength={0.2}>
-            <Button asChild variant="outline" className="h-14 rounded-full border-2 border-white/70 bg-transparent px-8 text-base font-semibold text-white hover:bg-white hover:text-ink">
-              <a href="#how">How it works <ArrowDown /></a>
-            </Button>
-          </Magnetic>
+      <div
+        className="hero-stage relative mt-10 min-h-[34rem] grow md:absolute md:inset-0 md:mt-0 max-md:step-cut"
+        style={{ "--L": "38%", "--T": "44%", "--r": "3.5rem", "--tw": "9rem" } as CSSProperties}
+      >
+        <World kind="stage" />
+        <div className="hero-ui relative z-10 p-4 pt-20 md:absolute md:top-[calc(44%+5.5rem)] md:left-[calc(38%+3.5rem)] md:p-0">
+          <QuickStart state={state} set={set} />
         </div>
       </div>
     </section>
+  )
+}
+
+// The tool's first two questions, asked right here. The answers go into the same saved
+// project the workbench below uses.
+function QuickStart({ state, set }: Bench) {
+  const lenis = useLenis()
+  const [project, setProject] = useState(state.project)
+  const [due, setDue] = useState(state.due)
+  const go = () => (lenis ? lenis.scrollTo("#bench", { offset: -40 }) : document.getElementById("bench")?.scrollIntoView())
+
+  if (state.project) {
+    const { done, total } = progress(state)
+    return (
+      <div data-ui className="step-tip w-full max-w-[34rem] bg-paper p-6 text-graphite md:w-[34rem] md:p-8">
+        <p className="text-lg font-semibold">{state.project}</p>
+        <p className="display mt-2 text-5xl md:text-6xl">{state.due ? dueLabel(state.due, Date.now()) : "No date yet"}</p>
+        <div className="mt-6">
+          <ProgressBar label={`${done} of ${total} pieces done`} value={done} max={Math.max(total, 1)} hasValueLabel formatValueLabel={() => `${done} of ${total}`} />
+        </div>
+        <Button label="Back to my project" variant="primary" size="lg" className="mt-6 w-full" onClick={go} data-cursor="Open" />
+      </div>
+    )
+  }
+
+  const days = due ? daysLeft(due, Date.now()) : null
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!project.trim() || !due) return
+    set((s) => ({ ...s, project: project.trim(), due }))
+    go()
+  }
+  return (
+    <form data-ui onSubmit={submit} className="step-tip grid w-full max-w-[34rem] gap-5 bg-paper p-6 text-graphite md:w-[34rem] md:p-8">
+      <TextInput label="What's the project?" value={project} onChange={setProject} placeholder="History essay, science fair, portfolio" size="lg" isRequired />
+      <DateInput label="When is it due?" value={(due || undefined) as Iso | undefined} onChange={(v) => setDue(v ?? "")} min={today()} format="date_weekday" size="lg" isRequired />
+      <div aria-live="polite" className="flex min-h-16 items-end gap-3">
+        {days !== null && (
+          <>
+            <span className="display text-6xl tabular-nums">{Math.max(days, 0)}</span>
+            <span className="pb-1 text-lg leading-tight font-semibold">
+              {days === 1 ? "day" : "days"} to go.
+              <br />
+              Ten minutes today counts.
+            </span>
+          </>
+        )}
+      </div>
+      <Button label="Break it down" type="submit" variant="primary" size="lg" isDisabled={!project.trim() || !due} data-cursor="Go" />
+    </form>
   )
 }

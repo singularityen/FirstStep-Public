@@ -1,71 +1,58 @@
-import { useEffect, useRef, useState } from "react"
-import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, useTransform, useVelocity } from "motion/react"
+import { useEffect, useState } from "react"
+import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react"
 import { cn } from "@/lib/utils"
 
-const TARGETS = "[data-cursor], a, button, label, [role='radio'], input, textarea"
+const TARGETS = "[data-cursor], a, button, label, [role='radio'], [role='tab'], input, textarea"
 
 type Mode = "free" | "link" | "label" | "text"
-type Ping = { id: number; x: number; y: number }
+type Stamp = { id: number; x: number; y: number }
 
-// The pointer is a dot and a ring on springs. The ring stretches along the direction
-// of travel, swells over anything pressable, turns into a labelled disc over elements
-// with `data-cursor`, and thins to a bar over text fields. Each press sends out a ring.
-// It takes the ink or white of the section under it (`data-tone`). Mouse only, and off
-// when reduced motion is on.
+// The pointer is a stair step: a square on the pointer and a second square one step
+// down and to the left on a looser spring, so moving pulls the step apart and stopping
+// sets it back. Over anything pressable the two close into one block; over `data-cursor`
+// the block carries the word; over a text field it is a caret. A press stamps a square.
+// Graphite on light sections, pencil yellow on dark ones. Mouse only; off under reduced motion.
 export function Cursor() {
   const reduced = useReducedMotion()
   const [on, setOn] = useState(false)
   const [mode, setMode] = useState<Mode>("free")
   const [word, setWord] = useState("")
-  const [dark, setDark] = useState(false) // true: ink cursor, for light sections
+  const [light, setLight] = useState(true)
   const [down, setDown] = useState(false)
-  const [pings, setPings] = useState<Ping[]>([])
+  const [stamps, setStamps] = useState<Stamp[]>([])
 
   const x = useMotionValue(-200)
   const y = useMotionValue(-200)
-  // The dot is almost glued to the pointer; the ring hangs back.
-  const dx = useSpring(x, { stiffness: 1400, damping: 60, mass: 0.3 })
-  const dy = useSpring(y, { stiffness: 1400, damping: 60, mass: 0.3 })
-  const rx = useSpring(x, { stiffness: 320, damping: 28, mass: 0.6 })
-  const ry = useSpring(y, { stiffness: 320, damping: 28, mass: 0.6 })
-  const vx = useVelocity(rx)
-  const vy = useVelocity(ry)
-  const heading = useRef(0)
-  const rotate = useTransform(() => {
-    const a = vx.get()
-    const b = vy.get()
-    if (Math.hypot(a, b) > 60) heading.current = (Math.atan2(b, a) * 180) / Math.PI
-    return heading.current
-  })
-  const stretch = useTransform(() => 1 + Math.min(Math.hypot(vx.get(), vy.get()) / 2600, 0.55))
-  const squash = useTransform(() => 1 / stretch.get())
+  const ax = useSpring(x, { stiffness: 1500, damping: 70, mass: 0.3 })
+  const ay = useSpring(y, { stiffness: 1500, damping: 70, mass: 0.3 })
+  const bx = useSpring(x, { stiffness: 260, damping: 26, mass: 0.7 })
+  const by = useSpring(y, { stiffness: 260, damping: 26, mass: 0.7 })
+  const free = mode === "free"
+  // At rest the trailing square sits one step down-left of the lead.
+  const tx = useTransform(bx, (v) => v - (free ? 11 : 0))
+  const ty = useTransform(by, (v) => v + (free ? 11 : 0))
 
   useEffect(() => {
     if (reduced || !window.matchMedia("(pointer: fine)").matches) return
     const root = document.documentElement
     root.classList.add("custom-cursor")
     setOn(true)
-
-    const move = (e: PointerEvent) => {
-      x.set(e.clientX)
-      y.set(e.clientY)
-    }
+    const move = (e: PointerEvent) => (x.set(e.clientX), y.set(e.clientY))
     const over = (e: PointerEvent) => {
       const el = e.target as Element
       const hit = el.closest?.(TARGETS)
       const label = hit?.closest("[data-cursor]")?.getAttribute("data-cursor") ?? ""
       setWord(label)
       setMode(label ? "label" : !hit ? "free" : hit.matches("input, textarea") ? "text" : "link")
-      setDark(el.closest?.("[data-tone]")?.getAttribute("data-tone") === "light")
+      setLight(el.closest?.("[data-tone]")?.getAttribute("data-tone") !== "dark")
     }
     let id = 0
     const press = (e: PointerEvent) => {
       setDown(true)
-      setPings((p) => [...p.slice(-3), { id: ++id, x: e.clientX, y: e.clientY }])
+      setStamps((s) => [...s.slice(-3), { id: ++id, x: e.clientX, y: e.clientY }])
     }
     const lift = () => setDown(false)
     const leave = () => (x.set(-200), y.set(-200))
-
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerover", over)
     window.addEventListener("pointerdown", press)
@@ -83,52 +70,35 @@ export function Cursor() {
   }, [reduced, x, y])
 
   if (!on) return null
-  const spring = { type: "spring", stiffness: 420, damping: 26 } as const
+  const ink = light ? "bg-graphite text-pencil" : "bg-pencil text-graphite"
+  const size =
+    mode === "label" ? { width: Math.max(72, word.length * 11 + 36), height: 40 } : mode === "link" ? { width: 44, height: 44 } : mode === "text" ? { width: 3, height: 30 } : { width: 12, height: 12 }
 
   return (
-    <div aria-hidden className={cn("pointer-events-none fixed inset-0 z-[100] transition-colors duration-200", dark ? "text-ink" : "text-white")}>
-      {/* Ring: follows late, stretches with speed. */}
-      <motion.div className="absolute top-0 left-0" style={{ x: rx, y: ry }}>
-        <motion.div style={{ rotate, scaleX: stretch, scaleY: squash }} className="absolute">
-          <motion.div
-            className="absolute -translate-1/2 rounded-full border-2 border-current"
-            animate={{
-              width: mode === "text" ? 3 : mode === "link" ? 64 : 40,
-              height: mode === "text" ? 34 : mode === "link" ? 64 : 40,
-              opacity: mode === "label" ? 0 : 1,
-              scale: down ? 0.7 : 1,
-              backgroundColor: mode === "link" ? "color-mix(in srgb, currentColor 18%, transparent)" : mode === "text" ? "currentColor" : "color-mix(in srgb, currentColor 0%, transparent)",
-            }}
-            transition={spring}
-          />
-        </motion.div>
-        {/* Disc with a word, for things that say what they do. */}
+    <div aria-hidden className="pointer-events-none fixed inset-0 z-[100]">
+      {/* The trailing square: hidden while the lead is a block or a caret. */}
+      <motion.div style={{ x: tx, y: ty }} className="absolute top-0 left-0">
+        <motion.div animate={{ scale: free ? 1 : 0 }} transition={{ type: "spring", stiffness: 500, damping: 30 }} className={cn("-mt-1.5 -ml-1.5 size-3", ink)} />
+      </motion.div>
+      <motion.div style={{ x: ax, y: ay }} className="absolute top-0 left-0">
         <motion.div
-          className="absolute grid size-24 -translate-1/2 place-items-center rounded-full bg-current"
-          initial={false}
-          animate={{ scale: mode === "label" ? (down ? 0.85 : 1) : 0 }}
-          transition={spring}
+          animate={{ ...size, x: -size.width / 2, y: -size.height / 2, scale: down ? 0.82 : 1 }}
+          transition={{ type: "spring", stiffness: 520, damping: 34 }}
+          className={cn("grid place-items-center overflow-hidden text-sm font-bold whitespace-nowrap", ink, mode === "label" && "step-tip")}
         >
-          <span className={cn("text-xs font-bold tracking-widest uppercase", dark ? "text-white" : "text-ink")}>{word}</span>
+          {mode === "label" && word}
         </motion.div>
       </motion.div>
-
-      {/* Dot: the true position. */}
-      <motion.div className="absolute top-0 left-0" style={{ x: dx, y: dy }}>
-        <motion.div className="absolute size-2 -translate-1/2 rounded-full bg-current" animate={{ scale: mode === "free" ? 1 : 0 }} transition={spring} />
-      </motion.div>
-
-      {/* A press sends out a ring from where it landed. */}
       <AnimatePresence>
-        {pings.map((p) => (
+        {stamps.map((s) => (
           <motion.span
-            key={p.id}
-            className="absolute size-28 -translate-1/2 rounded-full border-2 border-current"
-            style={{ left: p.x, top: p.y }}
-            initial={{ scale: 0.15, opacity: 0.9 }}
-            animate={{ scale: 1.5, opacity: 0 }}
-            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-            onAnimationComplete={() => setPings((all) => all.filter((q) => q.id !== p.id))}
+            key={s.id}
+            initial={{ scale: 0.2, opacity: 0.9 }}
+            animate={{ scale: 1.6, opacity: 0, rotate: 90 }}
+            transition={{ duration: 0.6, ease: [0.2, 0.8, 0.2, 1] }}
+            onAnimationComplete={() => setStamps((all) => all.filter((t) => t.id !== s.id))}
+            className={cn("absolute -mt-5 -ml-5 size-10 border-[3px]", light ? "border-graphite" : "border-pencil")}
+            style={{ left: s.x, top: s.y }}
           />
         ))}
       </AnimatePresence>
