@@ -6,6 +6,7 @@ import { Avatar } from "@originkit/avatars/react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { World } from "@/components/World"
 import { cn } from "@/lib/utils"
 import { addMinutes, clock, finishPiece, remainingMs, shrinkPiece, stopTimer, type State, type Timer } from "@/lib/state"
 import type { Bench } from "@/components/Workbench"
@@ -58,10 +59,12 @@ export function Focus({ state, timer, set }: Bench & { state: State; timer: Time
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.96 }}
       transition={{ duration: 0.35 }}
-      className="fixed inset-0 z-[80] flex flex-col items-center justify-between gap-6 overflow-y-auto bg-ink/85 p-6 text-center backdrop-blur-2xl md:p-10"
+      data-tone="dark"
+      className="fixed inset-0 z-[80] isolate flex flex-col items-center justify-between gap-6 overflow-y-auto bg-ink p-6 text-center md:p-10"
     >
+      <World kind="timer" hot={up} />
       <div>
-        <p className="mb-3 text-sm font-semibold tracking-widest text-sky uppercase">Right now, only this</p>
+        <p className="mb-3 text-sm font-semibold tracking-widest text-flame uppercase">Right now, only this</p>
         <h2 className="display max-w-4xl text-4xl leading-[0.92] md:text-6xl">{piece?.text}</h2>
       </div>
 
@@ -77,12 +80,12 @@ export function Focus({ state, timer, set }: Bench & { state: State; timer: Time
             strokeLinecap="round"
             strokeDasharray={RING}
             strokeDashoffset={RING * (1 - left / (timer.minutes * 60_000))}
-            className={cn("transition-[stroke-dashoffset] duration-300 ease-linear", up ? "stroke-hot" : "stroke-sky")}
+            className={cn("transition-[stroke-dashoffset] duration-300 ease-linear", up ? "stroke-flame" : "stroke-white")}
           />
         </svg>
         <div className="absolute grid place-items-center gap-2">
           <Avatar style="buddies" name="First Step" size={72} label="First Step buddy" />
-          <p role="timer" aria-label={`${face} left`} className={cn("display text-[18vw] tabular-nums md:text-[9vw]", up && "text-hot")}>
+          <p role="timer" aria-label={`${face} left`} className={cn("display text-[18vw] tabular-nums md:text-[9vw]", up && "text-flame")}>
             {face}
           </p>
         </div>

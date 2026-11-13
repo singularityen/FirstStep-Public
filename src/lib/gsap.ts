@@ -9,23 +9,33 @@ gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText, ScrambleTextPlugin)
 export const MOTION_OK = "(prefers-reduced-motion: no-preference)"
 export const motionOk = () => window.matchMedia(MOTION_OK).matches
 
-const POP = ["#4cc9ff", "#ff9248", "#ff4f7b", "#6d4aff", "#ffffff"]
+const POP = ["#ff4a1c", "#2340ff", "#ffffff", "#8fa2ff", "#ff4a1c"]
 
-// Letters near the pointer jump up, lean and warm in color. Returns the cleanup.
-// Call inside a MOTION_OK matchMedia block.
-export function proximity(host: HTMLElement, letters: Element[], radius = 220) {
-  const base = letters.map((el) => getComputedStyle(el).color)
-  const warm = base.map((c) => gsap.utils.interpolate([c, "#ff9248", "#4cc9ff"]))
-  const move = (e: PointerEvent) => {
-    if (e.pointerType !== "mouse") return
-    letters.forEach((el, i) => {
+// The pointer shoves nearby letters out of its way; they spring back when it leaves.
+// Returns the cleanup. Call inside a MOTION_OK matchMedia block.
+export function proximity(host: HTMLElement, letters: Element[], radius = 240) {
+  // Resting centers, measured once per pass through the host so a moved letter is not chasing itself.
+  let homes: { x: number; y: number }[] = []
+  const measure = () => {
+    homes = letters.map((el) => {
       const r = el.getBoundingClientRect()
-      const dx = e.clientX - (r.left + r.width / 2)
-      const pull = Math.max(0, 1 - Math.hypot(dx, e.clientY - (r.top + r.height / 2)) / radius) ** 2
-      gsap.to(el, { y: -r.height * 0.22 * pull, rotation: gsap.utils.clamp(-14, 14, -dx * 0.12) * pull, scale: 1 + 0.18 * pull, color: warm[i](pull), duration: 0.35, overwrite: "auto" })
+      return { x: r.left + r.width / 2 - Number(gsap.getProperty(el, "x")), y: r.top + r.height / 2 - Number(gsap.getProperty(el, "y")) }
     })
   }
-  const rest = () => gsap.to(letters, { y: 0, rotation: 0, scale: 1, color: (i) => base[i], duration: 0.9, ease: "elastic.out(1, 0.45)", overwrite: "auto" })
+  let at = NaN
+  const move = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse") return
+    if (window.scrollY !== at) (measure(), (at = window.scrollY))
+    letters.forEach((el, i) => {
+      const dx = homes[i].x - e.clientX
+      const dy = homes[i].y - e.clientY
+      const far = Math.hypot(dx, dy) || 1
+      const pull = Math.max(0, 1 - far / radius) ** 2
+      const push = radius * 0.34 * pull
+      gsap.to(el, { x: (dx / far) * push, y: (dy / far) * push, rotation: gsap.utils.clamp(-22, 22, dx * 0.16) * pull, scale: 1 + 0.12 * pull, duration: 0.4, ease: "power3.out", overwrite: "auto" })
+    })
+  }
+  const rest = () => gsap.to(letters, { x: 0, y: 0, rotation: 0, scale: 1, duration: 1.1, ease: "elastic.out(1, 0.4)", overwrite: "auto" })
   host.addEventListener("pointermove", move)
   host.addEventListener("pointerleave", rest)
   return () => {

@@ -1,81 +1,137 @@
-import { useRef } from "react"
-import { gsap, useGSAP, MOTION_OK } from "@/lib/gsap"
+import { useEffect, useRef, useState } from "react"
+import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, useTransform, useVelocity } from "motion/react"
+import { cn } from "@/lib/utils"
 
 const TARGETS = "[data-cursor], a, button, label, [role='radio'], input, textarea"
 
-// The pointer: a dot that swells over things you can press and shows their
-// `data-cursor` word, a soft light that follows it, and a ring on each press.
-// The trail itself is the shader CursorTrail in each SectionSky. Mouse only, and off
+type Mode = "free" | "link" | "label" | "text"
+type Ping = { id: number; x: number; y: number }
+
+// The pointer is a dot and a ring on springs. The ring stretches along the direction
+// of travel, swells over anything pressable, turns into a labelled disc over elements
+// with `data-cursor`, and thins to a bar over text fields. Each press sends out a ring.
+// It takes the ink or white of the section under it (`data-tone`). Mouse only, and off
 // when reduced motion is on.
 export function Cursor() {
-  const root = useRef<HTMLDivElement>(null)
-  const dot = useRef<HTMLDivElement>(null)
-  const label = useRef<HTMLSpanElement>(null)
-  const glow = useRef<HTMLDivElement>(null)
+  const reduced = useReducedMotion()
+  const [on, setOn] = useState(false)
+  const [mode, setMode] = useState<Mode>("free")
+  const [word, setWord] = useState("")
+  const [dark, setDark] = useState(false) // true: ink cursor, for light sections
+  const [down, setDown] = useState(false)
+  const [pings, setPings] = useState<Ping[]>([])
 
-  useGSAP(() => {
-    const mm = gsap.matchMedia()
-    mm.add(`${MOTION_OK} and (pointer: fine)`, () => {
-      const el = root.current!
-      document.documentElement.classList.add("custom-cursor")
-      const xTo = gsap.quickTo(el, "x", { duration: 0.3, ease: "power3" })
-      const yTo = gsap.quickTo(el, "y", { duration: 0.3, ease: "power3" })
-      const gx = gsap.quickTo(glow.current, "x", { duration: 1.1, ease: "power3" })
-      const gy = gsap.quickTo(glow.current, "y", { duration: 1.1, ease: "power3" })
-      const size = gsap.quickTo(dot.current, "scale", { duration: 0.35, ease: "power3" })
-
-      const move = (e: PointerEvent) => {
-        xTo(e.clientX)
-        yTo(e.clientY)
-        gx(e.clientX)
-        gy(e.clientY)
-        el.style.visibility = glow.current!.style.visibility = "visible"
-      }
-      const over = (e: PointerEvent) => {
-        const hit = (e.target as Element).closest?.(TARGETS)
-        const word = hit?.closest("[data-cursor]")?.getAttribute("data-cursor") ?? ""
-        label.current!.textContent = word
-        size(word ? 5.5 : hit ? (hit.matches("input, textarea") ? 0.4 : 2.4) : 1)
-      }
-      // A press sends out a ring.
-      const down = (e: PointerEvent) => {
-        gsap.fromTo(el, { scale: 0.75 }, { scale: 1, duration: 0.5, ease: "elastic.out(1, 0.5)" })
-        const ring = document.createElement("span")
-        ring.className = "pointer-events-none fixed z-[99] size-24 -translate-1/2 rounded-full border-2 border-sky"
-        ring.style.cssText = `left:${e.clientX}px;top:${e.clientY}px`
-        document.body.append(ring)
-        gsap.fromTo(ring, { scale: 0.1, opacity: 1 }, { scale: 1.6, opacity: 0, duration: 0.7, ease: "power3.out", onComplete: () => ring.remove() })
-      }
-      const leave = () => (el.style.visibility = glow.current!.style.visibility = "hidden")
-
-      window.addEventListener("pointermove", move)
-      window.addEventListener("pointerover", over)
-      window.addEventListener("pointerdown", down)
-      document.documentElement.addEventListener("pointerleave", leave)
-      return () => {
-        window.removeEventListener("pointermove", move)
-        window.removeEventListener("pointerover", over)
-        window.removeEventListener("pointerdown", down)
-        document.documentElement.removeEventListener("pointerleave", leave)
-        document.documentElement.classList.remove("custom-cursor")
-        leave()
-      }
-    })
+  const x = useMotionValue(-200)
+  const y = useMotionValue(-200)
+  // The dot is almost glued to the pointer; the ring hangs back.
+  const dx = useSpring(x, { stiffness: 1400, damping: 60, mass: 0.3 })
+  const dy = useSpring(y, { stiffness: 1400, damping: 60, mass: 0.3 })
+  const rx = useSpring(x, { stiffness: 320, damping: 28, mass: 0.6 })
+  const ry = useSpring(y, { stiffness: 320, damping: 28, mass: 0.6 })
+  const vx = useVelocity(rx)
+  const vy = useVelocity(ry)
+  const heading = useRef(0)
+  const rotate = useTransform(() => {
+    const a = vx.get()
+    const b = vy.get()
+    if (Math.hypot(a, b) > 60) heading.current = (Math.atan2(b, a) * 180) / Math.PI
+    return heading.current
   })
+  const stretch = useTransform(() => 1 + Math.min(Math.hypot(vx.get(), vy.get()) / 2600, 0.55))
+  const squash = useTransform(() => 1 / stretch.get())
+
+  useEffect(() => {
+    if (reduced || !window.matchMedia("(pointer: fine)").matches) return
+    const root = document.documentElement
+    root.classList.add("custom-cursor")
+    setOn(true)
+
+    const move = (e: PointerEvent) => {
+      x.set(e.clientX)
+      y.set(e.clientY)
+    }
+    const over = (e: PointerEvent) => {
+      const el = e.target as Element
+      const hit = el.closest?.(TARGETS)
+      const label = hit?.closest("[data-cursor]")?.getAttribute("data-cursor") ?? ""
+      setWord(label)
+      setMode(label ? "label" : !hit ? "free" : hit.matches("input, textarea") ? "text" : "link")
+      setDark(el.closest?.("[data-tone]")?.getAttribute("data-tone") === "light")
+    }
+    let id = 0
+    const press = (e: PointerEvent) => {
+      setDown(true)
+      setPings((p) => [...p.slice(-3), { id: ++id, x: e.clientX, y: e.clientY }])
+    }
+    const lift = () => setDown(false)
+    const leave = () => (x.set(-200), y.set(-200))
+
+    window.addEventListener("pointermove", move)
+    window.addEventListener("pointerover", over)
+    window.addEventListener("pointerdown", press)
+    window.addEventListener("pointerup", lift)
+    root.addEventListener("pointerleave", leave)
+    return () => {
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerover", over)
+      window.removeEventListener("pointerdown", press)
+      window.removeEventListener("pointerup", lift)
+      root.removeEventListener("pointerleave", leave)
+      root.classList.remove("custom-cursor")
+      setOn(false)
+    }
+  }, [reduced, x, y])
+
+  if (!on) return null
+  const spring = { type: "spring", stiffness: 420, damping: 26 } as const
 
   return (
-    <div aria-hidden>
-      {/* Light that the pointer carries around: it brightens whatever sky is behind it. */}
-      <div ref={glow} className="pointer-events-none invisible fixed top-0 left-0 -z-[5] size-0">
-        <div className="absolute size-[42rem] -translate-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(255_146_72/0.35),rgb(255_79_123/0.12)_55%,transparent)]" />
-      </div>
-      <div ref={root} className="pointer-events-none invisible fixed top-0 left-0 z-[100] mix-blend-difference">
-        <div ref={dot} className="absolute -top-2 -left-2 size-4 rounded-full bg-white" />
-        <span
-          ref={label}
-          className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 text-[11px] font-bold tracking-widest whitespace-nowrap text-black uppercase"
-        />
-      </div>
+    <div aria-hidden className={cn("pointer-events-none fixed inset-0 z-[100] transition-colors duration-200", dark ? "text-ink" : "text-white")}>
+      {/* Ring: follows late, stretches with speed. */}
+      <motion.div className="absolute top-0 left-0" style={{ x: rx, y: ry }}>
+        <motion.div style={{ rotate, scaleX: stretch, scaleY: squash }} className="absolute">
+          <motion.div
+            className="absolute -translate-1/2 rounded-full border-2 border-current"
+            animate={{
+              width: mode === "text" ? 3 : mode === "link" ? 64 : 40,
+              height: mode === "text" ? 34 : mode === "link" ? 64 : 40,
+              opacity: mode === "label" ? 0 : 1,
+              scale: down ? 0.7 : 1,
+              backgroundColor: mode === "link" ? "color-mix(in srgb, currentColor 18%, transparent)" : mode === "text" ? "currentColor" : "color-mix(in srgb, currentColor 0%, transparent)",
+            }}
+            transition={spring}
+          />
+        </motion.div>
+        {/* Disc with a word, for things that say what they do. */}
+        <motion.div
+          className="absolute grid size-24 -translate-1/2 place-items-center rounded-full bg-current"
+          initial={false}
+          animate={{ scale: mode === "label" ? (down ? 0.85 : 1) : 0 }}
+          transition={spring}
+        >
+          <span className={cn("text-xs font-bold tracking-widest uppercase", dark ? "text-white" : "text-ink")}>{word}</span>
+        </motion.div>
+      </motion.div>
+
+      {/* Dot: the true position. */}
+      <motion.div className="absolute top-0 left-0" style={{ x: dx, y: dy }}>
+        <motion.div className="absolute size-2 -translate-1/2 rounded-full bg-current" animate={{ scale: mode === "free" ? 1 : 0 }} transition={spring} />
+      </motion.div>
+
+      {/* A press sends out a ring from where it landed. */}
+      <AnimatePresence>
+        {pings.map((p) => (
+          <motion.span
+            key={p.id}
+            className="absolute size-28 -translate-1/2 rounded-full border-2 border-current"
+            style={{ left: p.x, top: p.y }}
+            initial={{ scale: 0.15, opacity: 0.9 }}
+            animate={{ scale: 1.5, opacity: 0 }}
+            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+            onAnimationComplete={() => setPings((all) => all.filter((q) => q.id !== p.id))}
+          />
+        ))}
+      </AnimatePresence>
     </div>
   )
 }

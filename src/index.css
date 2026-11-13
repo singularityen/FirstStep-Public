@@ -53,12 +53,12 @@
     --radius-2xl: calc(var(--radius) * 1.8);
     --radius-3xl: calc(var(--radius) * 2.2);
     --radius-4xl: calc(var(--radius) * 2.6);
-    /* One sunrise, five stops: night, dusk, rose, ember, sun. Every color on the page is one of these. */
-    --color-ink: #0b0b14;
-    --color-dusk: #6d4aff;
-    --color-hot: #ff4f7b;
-    --color-ember: #ff9248;
-    --color-sky: #4cc9ff;
+    /* Two hues and two neutrals. Cobalt and flame are complements; mist and navy are cobalt's tint and shade. */
+    --color-ink: #0a0a0f;
+    --color-cobalt: #2340ff;
+    --color-flame: #ff4a1c;
+    --color-mist: #e9edff;
+    --color-navy: #0b1038;
 }
 
 :root {
@@ -97,24 +97,25 @@
 }
 
 .dark {
-    --background: #0b0b14;
+    --background: #0a0a0f;
     --foreground: #ffffff;
-    --card: #14141f;
+    --card: #12121a;
     --card-foreground: #ffffff;
-    --popover: #14141f;
+    --popover: #12121a;
     --popover-foreground: #ffffff;
-    --primary: #4cc9ff;
-    --primary-foreground: #0b0b14;
-    --secondary: #1c1c2b;
+    /* White buttons read on every world: cobalt, flame, navy and ink. */
+    --primary: #ffffff;
+    --primary-foreground: #0a0a0f;
+    --secondary: #1b1b27;
     --secondary-foreground: #ffffff;
-    --muted: #16162a;
-    --muted-foreground: #b8b8cc;
-    --accent: #2a2a40;
+    --muted: #15151f;
+    --muted-foreground: #b9bcd0;
+    --accent: #262636;
     --accent-foreground: #ffffff;
-    --destructive: #ff4f7b;
+    --destructive: #ff4a1c;
     --border: rgb(255 255 255 / 0.16);
     --input: rgb(255 255 255 / 0.3);
-    --ring: #4cc9ff;
+    --ring: #ff4a1c;
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);
@@ -152,14 +153,35 @@ html.custom-cursor * {
 
 /* Astryx pieces take the app's colors and font. Unlayered, so it beats the theme layer. */
 [data-astryx-theme] {
-  --color-accent: #4cc9ff;
+  --color-accent: #ff4a1c;
   --font-family-body: 'Geist Variable', sans-serif;
   --font-family-heading: 'Geist Variable', sans-serif;
 }
 
 ::selection {
-  background: #4cc9ff;
-  color: #0b0b14;
+  background: #ff4a1c;
+  color: #0a0a0f;
+}
+
+/* Every section is a sheet laid over the one before it. */
+@utility sheet {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  margin-top: -2.5rem;
+  border-radius: 2.5rem 2.5rem 0 0;
+}
+
+/* Statement words start hollow; scrolling fills them in (see Statement.tsx). Hovering one lights it. */
+.say {
+  -webkit-text-stroke: 1.5px var(--color-ink);
+}
+.say > div {
+  transition: color 0.15s;
+}
+.say > div:hover {
+  color: var(--color-flame) !important;
+  -webkit-text-stroke-color: var(--color-flame);
 }
 
 /* A soft highlight under the pointer, for anything inside a <Tilt>. */
@@ -179,11 +201,6 @@ html.custom-cursor * {
   &:hover::after {
     opacity: 1;
   }
-}
-
-/* The whole ramp as one band: progress bar, big wordmark, rules. */
-@utility sunrise {
-  background-image: linear-gradient(90deg, #6d4aff, #ff4f7b 45%, #ff9248 72%, #4cc9ff);
 }
 
 @layer base {

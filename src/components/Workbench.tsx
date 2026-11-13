@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Magnetic, Tilt } from "@/components/spring"
-import { burst } from "@/lib/gsap"
-import { SectionSky } from "@/components/SectionSky"
+import { World } from "@/components/World"
+import { burst, gsap, useGSAP, MOTION_OK } from "@/lib/gsap"
 import { cn } from "@/lib/utils"
 import {
   MINUTES,
@@ -31,9 +31,29 @@ const field = "h-16 rounded-2xl border-2 px-5 text-xl md:text-2xl [color-scheme:
 const swap = { initial: { opacity: 0, y: 28 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -28 }, transition: { duration: 0.3 } }
 
 export function Workbench({ state, set }: Bench) {
+  const root = useRef<HTMLElement>(null)
   const card = useRef<HTMLDivElement>(null)
   const current = step(state)
-  const { done } = progress(state)
+  const { done, percent } = progress(state)
+
+  // The card tips up off the floor as the section scrolls in.
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia()
+      mm.add(MOTION_OK, () => {
+        gsap.from(".bench-rise", {
+          rotationX: 26,
+          scale: 0.84,
+          y: 140,
+          transformPerspective: 1400,
+          transformOrigin: "50% 0%",
+          ease: "none",
+          scrollTrigger: { trigger: root.current, start: "top bottom", end: "top 20%", scrub: 0.5 },
+        })
+      })
+    },
+    { scope: root },
+  )
 
   // Paper flies each time a piece gets finished.
   const before = useRef(done)
@@ -45,10 +65,11 @@ export function Workbench({ state, set }: Bench) {
   // The timer overlay sits on top of the pick screen.
   const view = current === "focus" ? "pick" : current
   return (
-    <section id="bench" className="relative isolate px-5 py-24 md:px-10 md:py-36">
-      <SectionSky sky="sunrise" />
-      <div className="reveal mx-auto max-w-5xl">
-        <div ref={card} className="relative rounded-[2rem] border-2 border-foreground/25 bg-ink/90 p-6 backdrop-blur-xl md:p-12">
+    <section ref={root} id="bench" data-tone="dark" className="sheet px-5 py-28 md:px-10 md:py-40">
+      <World kind="bench" power={percent / 100} />
+      <h2 className="rise vel display mx-auto mb-10 max-w-5xl text-[11vw] md:text-[6.2vw]">Your project.</h2>
+      <div className="bench-rise mx-auto max-w-5xl">
+        <div ref={card} className="relative rounded-[2rem] border-2 border-white/25 bg-ink/95 p-6 shadow-[0_40px_120px_-30px_rgb(0_0_0/0.8)] md:p-12">
           <Stepper activeStep={["setup", "breakdown", "pick", "done"].indexOf(view)} label="Your steps">
             <Step step={0} label="Name it" />
             <Step step={1} label="Break it down" />
@@ -93,7 +114,7 @@ function Setup({ state, set }: Bench) {
 
   return (
     <form onSubmit={next}>
-      <p className="mb-4 text-sm font-semibold tracking-widest text-sky uppercase">Question {i + 1} of {ASKS.length}</p>
+      <p className="mb-4 text-sm font-semibold tracking-widest text-flame uppercase">Question {i + 1} of {ASKS.length}</p>
       <AnimatePresence mode="wait">
         <motion.div key={ask.key} {...swap} className="grid gap-6">
           <Label htmlFor="ask" className="display block text-5xl leading-[0.9] font-[850] md:text-7xl">{ask.q}</Label>
@@ -135,8 +156,8 @@ function Setup({ state, set }: Bench) {
 function Summary({ state }: { state: State }) {
   return (
     <p className="mb-8 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold tracking-wide uppercase">
-      <span className="rounded-full bg-sky px-3 py-1 text-ink">{state.project}</span>
-      <span className="rounded-full bg-hot px-3 py-1 text-ink">{dueLabel(state.due, Date.now())}</span>
+      <span className="rounded-full bg-flame px-3 py-1 text-ink">{state.project}</span>
+      <span className="rounded-full bg-cobalt px-3 py-1 text-white">{dueLabel(state.due, Date.now())}</span>
       <span className="text-muted-foreground normal-case">Turn in: {state.deliverable}</span>
     </p>
   )
@@ -172,7 +193,7 @@ function Breakdown({ state, set }: Bench) {
               <Plus className="size-6" />
             </Button>
           </form>
-          <p aria-live="polite" className="mt-3 min-h-6 font-medium text-ember">
+          <p aria-live="polite" className="mt-3 min-h-6 font-medium text-flame">
             {text.trim().length > 60 && "That sounds big. Could you cut it in half?"}
           </p>
           <Button variant="outline" className="mt-4 h-12 rounded-full border-foreground/40 bg-transparent px-6 font-semibold" onClick={() => setQ((q + 1) % QUESTIONS.length)}>
@@ -202,7 +223,7 @@ function Breakdown({ state, set }: Bench) {
                   data-cursor="Drag"
                   className="flex items-center gap-3 rounded-2xl bg-secondary p-3 pl-2 font-medium select-none"
                 >
-                  {p.done ? <Check className="size-5 shrink-0 text-sky" /> : <GripVertical className="size-5 shrink-0 text-muted-foreground" />}
+                  {p.done ? <Check className="size-5 shrink-0 text-flame" /> : <GripVertical className="size-5 shrink-0 text-muted-foreground" />}
                   <span className={cn("grow", p.done && "text-muted-foreground line-through")}>{p.text}</span>
                   <Button variant="ghost" size="icon" aria-label={`Remove: ${p.text}`} data-cursor="" onClick={() => set((s) => removePiece(s, p.id))}>
                     <X />
@@ -248,7 +269,7 @@ function Pick({ state, set }: Bench) {
               data-cursor="Pick"
               className={cn(
                 "glare flex h-full min-h-28 w-full flex-col justify-between gap-4 rounded-2xl border-2 p-5 text-left text-xl font-semibold transition-colors outline-none focus-visible:ring-4 focus-visible:ring-ring/60",
-                pick === p.id ? "border-sky bg-sky text-ink" : "border-foreground/25 bg-secondary hover:border-foreground",
+                pick === p.id ? "border-flame bg-flame text-ink" : "border-foreground/25 bg-secondary hover:border-foreground",
               )}
             >
               <span className="text-sm font-bold tracking-widest uppercase opacity-70">Piece {i + 1}</span>
@@ -279,7 +300,7 @@ function Pick({ state, set }: Bench) {
         <ul className="mt-8 grid gap-1 text-muted-foreground">
           {state.pieces.filter((p) => p.done).map((p) => (
             <li key={p.id} className="flex items-center gap-2 line-through">
-              <Check className="size-4 text-sky" /> {p.text}
+              <Check className="size-4 text-flame" /> {p.text}
             </li>
           ))}
         </ul>
@@ -292,9 +313,9 @@ function Done({ state, set }: Bench) {
   const days = daysLeft(state.due, Date.now())
   return (
     <div>
-      <p className="mb-4 text-sm font-semibold tracking-widest text-sky uppercase">{state.project}</p>
+      <p className="mb-4 text-sm font-semibold tracking-widest text-flame uppercase">{state.project}</p>
       <h3 className="display text-6xl md:text-8xl">
-        Every piece. <span className="text-sky">Done.</span>
+        Every piece. <span className="text-flame">Done.</span>
       </h3>
       <p className="mt-6 max-w-xl text-xl text-pretty">
         You finished all {state.pieces.length} {state.pieces.length === 1 ? "piece" : "pieces"} you wrote
