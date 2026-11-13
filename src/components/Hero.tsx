@@ -71,7 +71,7 @@ export function Hero({ ready, state, set }: Bench & { ready: boolean }) {
         style={{ "--L": "38%", "--T": "40%", "--r": "3.5rem", "--tw": "11rem" } as CSSProperties}
       >
         <World kind="stage" />
-        <div className="hero-ui relative z-10 p-4 pt-20 md:absolute md:top-[calc(40%+4.75rem)] md:left-[calc(38%+3.5rem)] md:p-0">
+        <div className="hero-ui relative z-10 p-4 pt-20 md:absolute md:top-[calc(40%+4.75rem)] md:left-[calc(69%-17rem)] md:p-0">
           <QuickStart state={state} set={set} />
         </div>
       </div>
