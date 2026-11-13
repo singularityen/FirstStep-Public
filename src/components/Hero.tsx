@@ -28,7 +28,7 @@ export function Hero({ ready, state, set }: Bench & { ready: boolean }) {
         const intro = gsap.timeline({ paused: true, defaults: { ease: "expo.out" } })
         intro
           .from(lines.lines, { yPercent: 105, duration: 1.1, stagger: 0.09 })
-          .fromTo(".hero-stage", { "--T": "100%" }, { "--T": "44%", duration: 1.1, ease: "power4.inOut" }, 0.1)
+          .fromTo(".hero-stage", { "--T": "100%" }, { "--T": "40%", duration: 1.1, ease: "power4.inOut" }, 0.1)
           .from(".hero-ui", { scale: 1.12, yPercent: 30, autoAlpha: 0, duration: 1.1 }, 0.45)
           .from(".hero-in", { y: 24, autoAlpha: 0, duration: 0.8, stagger: 0.08 }, 0.5)
         if (ready) intro.play()
@@ -42,7 +42,7 @@ export function Hero({ ready, state, set }: Bench & { ready: boolean }) {
         if (wide) {
           gsap.fromTo(
             ".hero-stage",
-            { "--L": "38%", "--T": "44%", "--r": "3.5rem", "--tw": "9rem" },
+            { "--L": "38%", "--T": "40%", "--r": "3.5rem", "--tw": "11rem" },
             { "--L": "0%", "--T": "0%", "--r": "0rem", "--tw": "0rem", ease: "none", immediateRender: false, scrollTrigger: { trigger: root.current, start: "top top", end: "bottom 30%", scrub: 0.4 } },
           )
           gsap.to(".hero-ui", { yPercent: -18, ease: "none", scrollTrigger: { trigger: root.current, start: "top top", end: "bottom top", scrub: 0.4 } })
@@ -58,7 +58,7 @@ export function Hero({ ready, state, set }: Bench & { ready: boolean }) {
   )
 
   return (
-    <section ref={root} id="top" data-tone="light" className="relative isolate flex min-h-svh flex-col overflow-clip bg-paper pt-28 md:block md:pt-36">
+    <section ref={root} id="top" data-tone="light" className="relative isolate flex min-h-svh flex-col md:min-h-[max(100svh,46rem)] overflow-clip bg-paper pt-28 md:block md:pt-36">
       <div className="relative z-10 px-5 md:px-10">
         <h1 className="hero-h display max-w-[11ch] text-[clamp(2.6rem,0.6rem+6.4vw,7.75rem)] text-balance text-graphite">Start before you feel ready.</h1>
         <p className="hero-in mt-8 max-w-[34ch] text-lg leading-snug md:max-w-[30vw] md:text-xl">
@@ -68,10 +68,10 @@ export function Hero({ ready, state, set }: Bench & { ready: boolean }) {
 
       <div
         className="hero-stage relative mt-10 min-h-[34rem] grow md:absolute md:inset-0 md:mt-0 max-md:step-cut"
-        style={{ "--L": "38%", "--T": "44%", "--r": "3.5rem", "--tw": "9rem" } as CSSProperties}
+        style={{ "--L": "38%", "--T": "40%", "--r": "3.5rem", "--tw": "11rem" } as CSSProperties}
       >
         <World kind="stage" />
-        <div className="hero-ui relative z-10 p-4 pt-20 md:absolute md:top-[calc(44%+5.5rem)] md:left-[calc(38%+3.5rem)] md:p-0">
+        <div className="hero-ui relative z-10 p-4 pt-20 md:absolute md:top-[calc(40%+4.75rem)] md:left-[calc(38%+3.5rem)] md:p-0">
           <QuickStart state={state} set={set} />
         </div>
       </div>
@@ -110,12 +110,12 @@ function QuickStart({ state, set }: Bench) {
   }
   return (
     <form data-ui onSubmit={submit} className="step-tip grid w-full max-w-[34rem] gap-5 bg-paper p-6 text-graphite md:w-[34rem] md:p-8">
-      <TextInput label="What's the project?" value={project} onChange={setProject} placeholder="History essay, science fair, portfolio" size="lg" isRequired />
-      <DateInput label="When is it due?" value={(due || undefined) as Iso | undefined} onChange={(v) => setDue(v ?? "")} min={today()} format="date_weekday" size="lg" isRequired />
-      <div aria-live="polite" className="flex min-h-16 items-end gap-3">
+      <TextInput label="What's the project?" value={project} onChange={setProject} placeholder="History essay, science fair, portfolio" isRequired />
+      <DateInput label="When is it due?" value={(due || undefined) as Iso | undefined} onChange={(v) => setDue(v ?? "")} min={today()} format="date_weekday" isRequired />
+      <div aria-live="polite" className="flex min-h-14 items-end gap-3">
         {days !== null && (
           <>
-            <span className="display text-6xl tabular-nums">{Math.max(days, 0)}</span>
+            <span className="display text-5xl tabular-nums">{Math.max(days, 0)}</span>
             <span className="pb-1 text-lg leading-tight font-semibold">
               {days === 1 ? "day" : "days"} to go.
               <br />
