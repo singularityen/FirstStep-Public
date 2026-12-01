@@ -7,7 +7,7 @@ import { TextInput } from "@astryxdesign/core/TextInput"
 import { World } from "@/components/World"
 import type { Bench } from "@/components/Workbench"
 import { gsap, SplitText, useGSAP, MOTION_OK } from "@/lib/gsap"
-import { daysLeft, dueLabel, progress } from "@/lib/state"
+import { begin, daysLeft, dueLabel, progress } from "@/lib/state"
 
 type Iso = NonNullable<ComponentProps<typeof DateInput>["value"]>
 const today = () => new Date().toLocaleDateString("en-CA") as Iso
@@ -59,7 +59,8 @@ export function Hero({ ready, state, set }: Bench & { ready: boolean }) {
 
   return (
     <section ref={root} id="top" data-tone="light" className="relative isolate flex min-h-svh flex-col md:min-h-[max(100svh,46rem)] overflow-clip bg-paper pt-28 md:block md:pt-36">
-      <div className="relative z-10 px-5 md:px-10">
+      {/* Full width box over the stage: only the text itself takes the pointer, so the form under it stays clickable. */}
+      <div className="pointer-events-none relative z-10 px-5 *:pointer-events-auto md:px-10">
         <h1 className="hero-h display max-w-[11ch] text-[clamp(2.6rem,0.6rem+6.4vw,7.75rem)] text-balance text-graphite">Start before you feel ready.</h1>
         <p className="hero-in mt-8 max-w-[34ch] text-lg leading-snug md:max-w-[30vw] md:text-xl">
           First Step is a free tool for big school projects. It asks the questions, you write the small pieces, and a ten-minute timer gets you going today.
@@ -85,7 +86,8 @@ function QuickStart({ state, set }: Bench) {
   const lenis = useLenis()
   const [project, setProject] = useState(state.project)
   const [due, setDue] = useState(state.due)
-  const go = () => (lenis ? lenis.scrollTo("#bench", { offset: -40 }) : document.getElementById("bench")?.scrollIntoView())
+  // Straight to the step the student is on, not the section heading.
+  const go = () => (lenis ? lenis.scrollTo("#steps", { offset: -40 }) : document.getElementById("steps")?.scrollIntoView())
 
   if (state.project) {
     const { done, total } = progress(state)
@@ -105,7 +107,7 @@ function QuickStart({ state, set }: Bench) {
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!project.trim() || !due) return
-    set((s) => ({ ...s, project: project.trim(), due }))
+    set((s) => begin(s, project, due, Date.now()))
     go()
   }
   return (

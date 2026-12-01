@@ -2,84 +2,98 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
   STORAGE_KEY,
-  addMinutes,
-  addPiece,
-  clock,
+  begin,
+  canMap,
+  canPlan,
+  checkIn,
   daysLeft,
-  finishPiece,
   initialState,
+  isoDay,
   load,
+  pending,
   progress,
-  removePiece,
   save,
+  setDay,
+  step,
+  turnIn,
+  workDays,
+  addMinutes,
+  clock,
+  finishPiece,
+  remainingMs,
   shrinkPiece,
   startTimer,
-  step,
+  stopTimer,
   type State,
 } from "./state.ts"
 
-const ready = (): State => ({ ...initialState(), project: "Essay", due: "2026-12-01", deliverable: "5 pages" })
-const NOW = 1_000_000
+const NOW = new Date(2026, 10, 20, 12).getTime() // Fri 20 Nov 2026, noon
+const DAY = 86_400_000
+const started = (): State => begin(initialState(), "  Essay ", "2026-11-24", NOW)
 
-test("the whole loop: break down, pick, time, finish, repeat until done", () => {
+test("work days run from today to the day before it is due", () => {
+  assert.deepEqual(workDays("2026-11-24", NOW), ["2026-11-20", "2026-11-21", "2026-11-22", "2026-11-23"])
+  assert.deepEqual(workDays("2026-11-20", NOW), ["2026-11-20"])
+  assert.deepEqual(workDays("2026-11-19", NOW), [])
+  assert.deepEqual(workDays("2026-12-01", NOW).at(-1), "2026-11-30") // crosses the month
+})
+
+test("the whole loop: map days, plan safe ones, check in, miss, fix, turn in", () => {
+  const today = isoDay(NOW)
   let s = initialState()
   assert.equal(step(s), "setup")
-  s = ready()
-  assert.equal(step(s), "breakdown")
+  s = started()
+  assert.equal(s.project, "Essay")
+  assert.equal(step(s), "days")
 
-  s = addPiece(addPiece(addPiece(s, "  Open the doc "), "   "), "Write a title")
-  assert.deepEqual(s.pieces.map((p) => p.text), ["Open the doc", "Write a title"])
+  // Mark the days. Every open day needs a call and at least one has to be safe.
+  s = setDay(s, "2026-11-20", { going: "Practice", distraction: "Team dinner", safe: false })
+  s = setDay(s, "2026-11-21", { going: "Nothing", safe: true })
+  s = setDay(s, "2026-11-22", { going: "Party", distraction: "Friends", safe: false })
+  assert.equal(canMap(s, today), false)
+  s = setDay(s, "2026-11-23", { safe: true })
+  assert.equal(canMap(s, today), true)
+  s = { ...s, mapped: true }
+  assert.equal(step(s), "plan")
+
+  // Plan needs a piece on a safe day, what could go wrong with each piece and what they'd do, and a pre-mortem.
+  s = setDay(s, "2026-11-21", { piece: "Outline" })
+  assert.equal(canPlan(s, today), false)
+  s = setDay(s, "2026-11-21", { risk: "Friends text me", response: "Phone in the other room" })
+  assert.equal(canPlan(s, today), false)
+  s = { ...s, premortem: "Left it all to Monday", prevent: "Outline on Saturday morning" }
+  assert.equal(canPlan(s, today), true)
+  s = setDay(s, "2026-11-23", { piece: "Draft" })
+  assert.equal(canPlan(s, today), false) // the new piece has no obstacle yet
+  s = setDay(s, "2026-11-23", { risk: "Too tired after school", response: "Start at 4, before dinner" })
   s = { ...s, planned: true }
-  assert.equal(step(s), "pick")
+  assert.equal(step(s), "test")
+  assert.deepEqual(pending(s, today), [])
 
-  s = startTimer(s, s.pieces[0].id, 10, NOW)
-  assert.equal(step(s), "focus")
-  assert.equal(s.timer?.endsAt, NOW + 600_000)
-  s = finishPiece(s)
-  assert.equal(step(s), "pick")
-  assert.deepEqual(progress(s), { done: 1, total: 2, percent: 50 })
+  // Saturday: the outline did not happen.
+  const sat = isoDay(NOW + DAY)
+  assert.deepEqual(pending(s, sat).map((d) => d.date), ["2026-11-21"])
+  assert.equal(checkIn(s, "2026-11-21", false, "  "), s) // a miss needs a reason
+  s = checkIn(s, "2026-11-21", false, "Got invited out")
+  assert.equal(s.days[1].blocker, "Got invited out")
+  assert.equal(step(s), "plan") // back to fixing it
 
-  s = finishPiece(startTimer(s, s.pieces[1].id, 5, NOW))
+  // Fix: Sunday becomes safe after all and takes the outline.
+  s = setDay(s, "2026-11-22", { safe: true, piece: "Outline", risk: "Sleeping in", response: "Alarm at 10" })
+  s = { ...s, planned: true }
+  s = checkIn(s, "2026-11-22", true)
+  s = checkIn(s, "2026-11-23", true)
+  assert.deepEqual(progress(s), { done: 2, total: 3, percent: 67 })
+
+  s = turnIn(s, NOW + 3 * DAY)
+  assert.equal(s.turnedIn, "2026-11-23")
   assert.equal(step(s), "done")
 })
 
-test("a finished piece cannot be timed again", () => {
-  let s = finishPiece(startTimer(addPiece(ready(), "One"), "nope", 5, NOW))
-  assert.equal(s.timer, null)
-  s = addPiece(ready(), "One")
-  s = finishPiece(startTimer(s, s.pieces[0].id, 5, NOW))
-  assert.equal(startTimer(s, s.pieces[0].id, 5, NOW).timer, null)
-})
-
-test("time ran out: add five minutes from now, or shrink the piece", () => {
-  let s = addPiece(ready(), "Write the intro")
-  s = startTimer(s, s.pieces[0].id, 5, NOW)
-  const late = NOW + 900_000
-  assert.equal(addMinutes(s, 5, late).timer?.endsAt, late + 300_000)
-  assert.equal(addMinutes(s, 5, NOW).timer?.endsAt, NOW + 600_000)
-
-  const small = shrinkPiece(s, "Write one sentence", 5, late)
-  assert.deepEqual(small.pieces.map((p) => p.text), ["Write one sentence", "Write the intro"])
-  assert.equal(small.timer?.pieceId, small.pieces[0].id)
-  assert.equal(shrinkPiece(s, "  ", 5, late), s)
-})
-
-test("removing the timed piece stops the clock", () => {
-  let s = addPiece(ready(), "One")
-  s = startTimer({ ...s, planned: true }, s.pieces[0].id, 5, NOW)
-  s = removePiece(s, s.pieces[0].id)
-  assert.equal(s.timer, null)
-  assert.equal(step(s), "breakdown")
-})
-
-test("clock and days left", () => {
-  assert.equal(clock(600_000), "10:00")
-  assert.equal(clock(59_001), "1:00")
-  assert.equal(clock(0), "0:00")
-  const noon = new Date(2026, 10, 12, 12).getTime()
-  assert.equal(daysLeft("2026-11-12", noon), 0)
-  assert.equal(daysLeft("2026-11-15", noon), 3)
-  assert.equal(daysLeft("2026-11-10", noon), -2)
+test("days left", () => {
+  assert.equal(daysLeft("2026-11-20", NOW), 0)
+  assert.equal(daysLeft("2026-11-23", NOW), 3)
+  assert.equal(daysLeft("2026-11-18", NOW), -2)
 })
 
 test("load survives junk in storage and round-trips good data", () => {
@@ -88,12 +102,60 @@ test("load survives junk in storage and round-trips good data", () => {
   assert.deepEqual(load(undefined), initialState())
   box.set(STORAGE_KEY, "{not json")
   assert.deepEqual(load(storage), initialState())
-  box.set(STORAGE_KEY, JSON.stringify({ project: 7, due: "soon", pieces: [{ id: 1 }, null], timer: { pieceId: "x" }, planned: true }))
+  box.set(STORAGE_KEY, JSON.stringify({ project: 7, due: "soon", days: [{ date: 1 }, null], planned: true }))
   assert.deepEqual(load(storage), initialState())
 
-  let s = addPiece(ready(), "One")
-  s = startTimer({ ...s, planned: true }, s.pieces[0].id, 15, NOW)
+  const junkDay = { project: "Essay", due: "2026-11-24", days: [{ date: "2026-11-20", safe: "yes", result: "maybe" }, { going: "x" }], planned: true }
+  box.set(STORAGE_KEY, JSON.stringify(junkDay))
+  const j = load(storage)
+  assert.equal(j.days.length, 1)
+  assert.equal(j.days[0].safe, null)
+  assert.equal(j.days[0].result, null)
+  assert.equal(j.planned, false) // cannot be testing a plan that was never mapped
+
+  const s = { ...setDay(started(), "2026-11-21", { safe: true, piece: "Outline" }), mapped: true, planned: true, premortem: "Ran out of time", prevent: "Start Saturday" }
   assert.equal(save(storage, s), true)
   assert.deepEqual(load(storage), s)
   assert.equal(save({ getItem: () => null, setItem: () => { throw new Error("full") } }, s), false)
+})
+
+test("the clock runs on a planned day that has come, and finishing it checks the day in", () => {
+  const today = isoDay(NOW)
+  let s = setDay(started(), today, { safe: true, piece: "Outline", risk: "Practice runs late", response: "Do it at lunch" })
+  for (const d of s.days.slice(1)) s = setDay(s, d.date, { safe: false })
+  s = { ...s, mapped: true, premortem: "Left it all for Monday", prevent: "Outline today", planned: true }
+
+  assert.equal(startTimer(s, "2026-11-21", 10, NOW), s) // not come yet
+  s = startTimer(s, today, 10, NOW)
+  assert.deepEqual(s.timer, { date: today, minutes: 10, endsAt: NOW + 10 * 60_000 })
+  assert.equal(clock(remainingMs(s.timer!, NOW + 61_000)), "8:59")
+
+  const late = addMinutes(s, 5, NOW + 20 * 60_000) // ran out ten minutes ago
+  assert.equal(late.timer!.endsAt, NOW + 25 * 60_000)
+
+  const small = shrinkPiece(s, " Thesis line ", 5, NOW)
+  assert.equal(small.days[0].piece, "Thesis line")
+  assert.equal(small.timer!.endsAt, NOW + 5 * 60_000)
+
+  const done = finishPiece(s)
+  assert.equal(done.timer, null)
+  assert.equal(done.days[0].result, "done")
+  assert.equal(startTimer(done, today, 10, NOW), done) // already checked in
+
+  assert.equal(checkIn(s, today, false, "Phone").timer, null)
+  assert.equal(stopTimer(s).timer, null)
+})
+
+test("a saved clock survives a reload only while its day is still open", () => {
+  const today = isoDay(NOW)
+  let s = setDay(started(), today, { safe: true, piece: "Outline", risk: "r", response: "x" })
+  s = startTimer({ ...s, mapped: true, planned: true }, today, 15, NOW)
+  const mem = new Map<string, string>()
+  const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) }
+  save(storage, s)
+  assert.deepEqual(load(storage).timer, s.timer)
+  save(storage, { ...s, days: s.days.map((d) => ({ ...d, result: "done" as const })) })
+  assert.equal(load(storage).timer, null)
+  mem.set(STORAGE_KEY, JSON.stringify({ ...s, timer: { date: today, minutes: "ten", endsAt: 0 } }))
+  assert.equal(load(storage).timer, null)
 })

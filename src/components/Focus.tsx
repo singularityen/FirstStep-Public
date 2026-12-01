@@ -14,7 +14,7 @@ import type { Bench } from "@/components/Workbench"
 // Full-screen timer. The end time is stored, so a reload or a sleeping tab
 // cannot lose or stretch the countdown.
 export function Focus({ state, timer, set }: Bench & { state: State; timer: Timer }) {
-  const piece = state.pieces.find((p) => p.id === timer.pieceId)
+  const piece = state.days.find((d) => d.date === timer.date)?.piece
   const [now, setNow] = useState(Date.now)
   const [stuck, setStuck] = useState(false) // the student said "not yet"
   const [smaller, setSmaller] = useState("")
@@ -70,7 +70,7 @@ export function Focus({ state, timer, set }: Bench & { state: State; timer: Time
         <World kind="timer" power={gone} />
         <div ref={box} className="flex min-h-svh flex-col justify-between gap-8 p-5 md:p-10">
           <div className="flex items-start justify-between gap-6">
-            <h2 className="display max-w-4xl text-4xl md:text-6xl">{piece?.text}</h2>
+            <h2 className="display max-w-4xl text-4xl md:text-6xl">{piece}</h2>
             <Avatar style="buddies" name="First Step" size={64} label="First Step buddy" />
           </div>
 

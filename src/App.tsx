@@ -4,6 +4,7 @@ import { ReactLenis, useLenis, type LenisRef } from "lenis/react"
 import { Theme } from "@astryxdesign/core/theme"
 import { Flex } from "componentry"
 import { Cursor } from "@/components/Cursor"
+import { CheckIn } from "@/components/CheckIn"
 import { Excuses } from "@/components/Excuses"
 import { Focus } from "@/components/Focus"
 import { Hero } from "@/components/Hero"
@@ -17,7 +18,7 @@ import { ResetButton, Workbench } from "@/components/Workbench"
 import { World } from "@/components/World"
 import { cn } from "@/lib/utils"
 import { gsap, ScrollTrigger, SplitText, useGSAP, MOTION_OK, motionOk } from "@/lib/gsap"
-import { load, progress, save, type State } from "@/lib/state"
+import { isoDay, load, pending, progress, save, step, type State } from "@/lib/state"
 import { pencilTheme } from "@/lib/theme"
 
 // Reading localStorage can throw (blocked cookies, sandboxed frames).
@@ -55,6 +56,13 @@ export default function App() {
   const [saved, setSaved] = useState(true)
   // No intro when motion is reduced, or when a timer is already running.
   const [ready, setReady] = useState(() => !motionOk() || !!state.timer)
+  // The check-in on screen: one the student opened, or else the oldest past day still unanswered.
+  // A running clock comes first.
+  const [asking, setAsking] = useState<string | null>(null)
+  const [later, setLater] = useState(false) // "ask me later", for this visit
+  const today = isoDay(Date.now())
+  const overdue = pending(state, today).find((d) => d.date < today)
+  const checking = step(state) === "test" && !state.timer ? (asking ?? (later ? undefined : overdue?.date)) : undefined
   const lenis = useRef<LenisRef>(null)
   const root = useRef<HTMLDivElement>(null)
   const where = useWhere()
@@ -113,7 +121,7 @@ export default function App() {
           {!ready && <Preloader onDone={() => setReady(true)} />}
           <div aria-hidden className="scroll-bar fixed inset-x-0 top-0 z-[70] h-1 origin-left scale-x-0 bg-pencil" />
 
-          <div inert={!!state.timer}>
+          <div inert={!!state.timer || !!checking}>
             <a href="#bench" className="sr-only bg-graphite px-4 py-2 font-bold text-paper focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[75]">
               Skip to your project
             </a>
@@ -163,7 +171,7 @@ export default function App() {
                   This browser would not save your project (storage is full or blocked). It will be gone if you reload.
                 </p>
               )}
-              <Workbench state={state} set={setState} />
+              <Workbench state={state} set={setState} ask={setAsking} />
             </main>
 
             <footer data-tone="dark" className="foot relative isolate overflow-clip px-5 pt-24 pb-10 text-paper md:px-10 md:pt-32">
@@ -216,6 +224,21 @@ export default function App() {
           </div>
 
           <AnimatePresence>{state.timer && <Focus key="focus" state={state} timer={state.timer} set={setState} />}</AnimatePresence>
+          <AnimatePresence>
+            {checking && (
+              <CheckIn
+                key={checking}
+                state={state}
+                date={checking}
+                set={setState}
+                close={(why) => {
+                  setAsking(null)
+                  if (why === "later") setLater(true)
+                  if (why === "fix") lenis.current?.lenis?.scrollTo("#steps", { offset: -40 })
+                }}
+              />
+            )}
+          </AnimatePresence>
         </div>
       </Theme>
     </MotionConfig>

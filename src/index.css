@@ -113,6 +113,17 @@ html.custom-cursor,
 html.custom-cursor * {
   cursor: none !important;
 }
+/* Popovers (the date picker) sit in the browser's top layer, above the custom cursor, so they keep the native one. */
+html.custom-cursor :popover-open,
+html.custom-cursor :popover-open * {
+  cursor: default !important;
+}
+html.custom-cursor :popover-open :is(button, [role="button"], [role="gridcell"]) {
+  cursor: pointer !important;
+}
+html.custom-cursor :popover-open :is(input, textarea) {
+  cursor: text !important;
+}
 
 ::selection {
   background: #ffc61a;

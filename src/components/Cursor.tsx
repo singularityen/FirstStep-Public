@@ -19,6 +19,7 @@ export function Cursor() {
   const [word, setWord] = useState("")
   const [light, setLight] = useState(true)
   const [down, setDown] = useState(false)
+  const [away, setAway] = useState(false)
   const [stamps, setStamps] = useState<Stamp[]>([])
 
   const x = useMotionValue(-200)
@@ -45,6 +46,7 @@ export function Cursor() {
       setWord(label)
       setMode(label ? "label" : !hit ? "free" : hit.matches("input, textarea") ? "text" : "link")
       setLight(el.closest?.("[data-tone]")?.getAttribute("data-tone") !== "dark")
+      setAway(!!el.closest?.(":popover-open")) // the native cursor shows there instead (index.css)
     }
     let id = 0
     const press = (e: PointerEvent) => {
@@ -75,7 +77,7 @@ export function Cursor() {
     mode === "label" ? { width: Math.max(72, word.length * 11 + 36), height: 40 } : mode === "link" ? { width: 44, height: 44 } : mode === "text" ? { width: 3, height: 30 } : { width: 12, height: 12 }
 
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-0 z-[100]">
+    <div aria-hidden className={cn("pointer-events-none fixed inset-0 z-[100]", away && "invisible")}>
       {/* The trailing square: hidden while the lead is a block or a caret. */}
       <motion.div style={{ x: tx, y: ty }} className="absolute top-0 left-0">
         <motion.div animate={{ scale: free ? 1 : 0 }} transition={{ type: "spring", stiffness: 500, damping: 30 }} className={cn("-mt-1.5 -ml-1.5 size-3", ink)} />

@@ -1,7 +1,7 @@
 # FirstStep: notes for agents
 
 ## What this is
-A browser-only single-page React app that helps students start big projects early. The student enters a project and due date, the app asks questions, the student writes their own pieces, picks one, runs a timer, and repeats until done. See `README.md` for the user-facing summary.
+A browser-only single-page React app (v5: the v3 site with the v4 planning tool) that helps students plan around their own distractions. The student enters a project and due date, answers questions about each day (what's going on, what will distract them, which days are safe), writes their own piece for each safe day, what could go wrong with each piece and what they would do, and a pre-mortem (picture the due date with it not done: what went wrong, what will you do now), then the app checks in on each safe day. On a planned day the student can run a 5, 10 or 15 minute timer on that day's piece; finishing it checks the day in as done. A miss asks what got in the way and sends them back to fix the plan, until they turn it in. See `README.md` for the user-facing summary.
 
 The app must never write the plan or suggest pieces. It only asks. No AI features.
 
@@ -11,16 +11,17 @@ The app must never write the plan or suggest pieces. It only asks. No AI feature
 - `npm run build`: `tsc -b && vite build`. Main bundle about 600 kB gzip plus a 310 kB shader chunk loaded after first paint; Vite warns about chunk size.
 
 ## Layout
-- `src/lib/state.ts`: the whole app state (`project`, `due`, `deliverable`, `pieces`, `planned`, `timer`), `step()`, the timer helpers, `load`/`save`. Tests in `state.test.ts`.
+- `src/lib/state.ts`: the whole app state (`project`, `due`, `days` (each with `piece`, `risk`, `response`), `premortem`, `prevent`, `mapped`, `planned`, `turnedIn`, `timer`), `step()` (setup, days, plan, test, done), `begin`, `checkIn`, `pending`, the timer helpers, `load`/`save`. Days are local `yyyy-mm-dd` strings, compared as strings. Tests in `state.test.ts`.
 - `src/lib/gsap.ts`: import GSAP, ScrollTrigger, SplitText and `useGSAP` from here so plugins are registered once. Also `burst` (square confetti).
-- `src/components/`: `Hero` (with the QuickStart form), `Statement`, `Marquee` (the band), `HowItWorks` (accordion), `Excuses`, `Workbench` (the tool and the `Climb` staircase), `Focus` (timer overlay), `World`/`WorldStack`, `Rail`, `Cursor`, `Preloader`, `spring.tsx` (Magnetic, Count). `ui/` holds the shadcn Tooltip (style `radix-nova`).
-- `src/lib/theme.ts`: the Astryx theme (`defineTheme`). Tokens are [light, dark] pairs; `Focus` and the footer reset button render in dark mode.
+- `src/components/`: `Hero` (with the QuickStart form), `Statement`, `Marquee` (the band), `HowItWorks` (accordion), `Excuses`, `Workbench` (the tool and the `Climb` staircase, one step per day), `CheckIn` (full-screen check-in; App opens it for past unanswered days, or when the student presses Check in), `Focus` (timer overlay; it takes priority over a check-in), `World`/`WorldStack`, `Rail`, `Cursor`, `Preloader`, `spring.tsx` (Magnetic, Count). `ui/` holds the shadcn Tooltip (style `radix-nova`).
+- `src/lib/theme.ts`: the Astryx theme (`defineTheme`). Tokens are [light, dark] pairs; `CheckIn`, `Focus` and the footer reset button render in dark mode.
 - `src/App.tsx`: state, saving, Lenis on the GSAP ticker, the header, the scroll bar, `.rise` headings (words climb in `steps(4)`), the footer staircase wordmark.
 - `legacy/workshop/`: the old "Prototype and Test" workshop app. Not compiled, not tested. `docs/figma-context.md` describes that old app.
 
 ## Things to know
-- Data lives only in `localStorage` under `firststep.app.v1`. The app shows an alert when a save fails. Change the key if the state shape changes in a breaking way.
+- Data lives only in `localStorage` under `firststep.app.v4`. The app shows an alert when a save fails. Change the key if the state shape changes in a breaking way.
 - Shaders run with `disableTelemetry`. Keep it that way: the footer promises nothing is sent anywhere.
+- The page copy (hero, statement, band, four moves, excuses) is v3's. Only the tool section and the hero form behave like v4.
 - Colors (v3) are defined in `src/index.css`: `paper`, `chalk`, `steel`, `lead`, `slate`, `graphite`, and the one accent `pencil` (yellow). Do not add hues outside them. Font: Schibsted Grotesk (`@fontsource-variable`, bundled, no font requests).
 - The motif is the stair step: `step-cut` (big notch, `--riser`/`--tread`) and `step-tip` (small notch, `--s`) in `index.css`. Square corners everywhere else.
 - Backgrounds: every section puts `<World kind=... />` first inside a `relative isolate` section. `World.tsx` paints a flat fallback; the shader stack lives in `WorldStack.tsx`, loaded as its own chunk. The shaders library pauses canvases that are off screen.
