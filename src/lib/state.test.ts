@@ -4,6 +4,7 @@ import {
   STORAGE_KEY,
   begin,
   canMap,
+  mapDays,
   canPlan,
   checkIn,
   daysLeft,
@@ -49,14 +50,17 @@ test("the whole loop: map days, plan safe ones, check in, miss, fix, turn in", (
   assert.equal(s.project, "Essay")
   assert.equal(step(s), "days")
 
-  // Mark the days. Every open day needs a call and at least one has to be safe.
+  // Mark the days. At least one has to be safe; the ones left unmarked become not safe.
   s = setDay(s, "2026-11-20", { going: "Practice", distraction: "Team dinner", safe: false })
-  s = setDay(s, "2026-11-21", { going: "Nothing", safe: true })
-  s = setDay(s, "2026-11-22", { going: "Party", distraction: "Friends", safe: false })
+  s = setDay(s, "2026-11-22", { going: "Party", distraction: "Friends" })
   assert.equal(canMap(s, today), false)
+  assert.equal(mapDays(s, today), s)
+  s = setDay(s, "2026-11-21", { going: "Nothing", safe: true })
   s = setDay(s, "2026-11-23", { safe: true })
   assert.equal(canMap(s, today), true)
-  s = { ...s, mapped: true }
+  s = mapDays(s, today)
+  assert.equal(s.mapped, true)
+  assert.deepEqual(s.days.map((d) => d.safe), [false, true, false, true])
   assert.equal(step(s), "plan")
 
   // Plan needs a piece on a safe day, what could go wrong with each piece and what they'd do, and a pre-mortem.

@@ -12,6 +12,7 @@ import {
   MINUTES,
   begin,
   canMap,
+  mapDays,
   canPlan,
   dayLabel,
   daysLeft,
@@ -226,83 +227,56 @@ function Named({ state }: { state: State }) {
   )
 }
 
-const PASSES = [
-  { q: "What's going on each day before it's due?", note: "School, practice, plans, anything. Leave a day blank if it's empty." },
-  { q: "Which days will you probably get distracted, and by what?", note: "Be honest. Leave it blank if nothing will pull you away." },
-  { q: "Which days are safe to work?", note: "You know your days. Mark each one." },
-]
-
-// Three passes over the same days, one question at a time. The student makes every call.
+// One look at the days: the student marks the safe ones and says what will pull them away on the rest.
+// Any day left unmarked counts as not safe. The student makes every call.
 function Days({ state, set }: Bench) {
   const today = isoDay(Date.now())
-  const [pass, setPass] = useState(0)
   const days = openDays(state, today)
-  const p = PASSES[pass]
-  const last = pass === PASSES.length - 1
 
   return (
     <div>
-      <AnimatePresence mode="wait">
-        <motion.div key={pass} {...swap}>
-          <p className="font-semibold text-lead">Question {pass + 1} of {PASSES.length}</p>
-          <h3 className="display mt-2 text-4xl md:text-5xl">{p.q}</h3>
-          <p className="mt-3 text-lg">{p.note}</p>
-          <ul className="mt-8 grid gap-1">
-            {days.map((d) => (
-              <li key={d.date} className="grid gap-3 bg-chalk p-4 sm:grid-cols-[8rem_1fr] sm:items-center">
-                <span className="font-bold">
-                  {dayLabel(d.date)}
-                  {pass > 0 && d.going.trim() && <span className="block text-[15px] font-medium text-lead">{d.going}</span>}
-                  {pass > 1 && d.distraction.trim() && <span className="block text-[15px] font-medium text-lead">Distraction: {d.distraction}</span>}
-                </span>
-                {pass === 0 && <TextInput label={`What's going on, ${dayLabel(d.date)}`} isLabelHidden value={d.going} onChange={(v) => set((s) => setDay(s, d.date, { going: v }))} placeholder="What's happening that day" />}
-                {pass === 1 && <TextInput label={`Distraction, ${dayLabel(d.date)}`} isLabelHidden value={d.distraction} onChange={(v) => set((s) => setDay(s, d.date, { distraction: v }))} placeholder="What will pull you away, if anything" />}
-                {pass === 2 && (
-                  <div role="radiogroup" aria-label={`Is ${dayLabel(d.date)} safe to work?`} className="grid grid-cols-2 gap-1">
-                    {([true, false] as const).map((safe) => (
-                      <button
-                        key={String(safe)}
-                        type="button"
-                        role="radio"
-                        aria-checked={d.safe === safe}
-                        onClick={() => set((s) => setDay(s, d.date, { safe }))}
-                        data-cursor={safe ? "Safe" : "Not safe"}
-                        className={cn(
-                          "step-tip p-3 text-left font-bold transition-[background-color,translate] duration-200 outline-none hover:-translate-y-0.5 focus-visible:ring-4 focus-visible:ring-graphite focus-visible:ring-inset",
-                          d.safe === safe ? (safe ? "bg-pencil" : "bg-graphite text-paper") : "bg-paper hover:bg-steel",
-                        )}
-                      >
-                        {safe ? "Safe" : "Not safe"}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        </motion.div>
-      </AnimatePresence>
+      <h3 className="display text-4xl md:text-5xl">Which days are safe to work?</h3>
+      <p className="mt-3 text-lg">On the others, say what will pull you away. Any day you leave counts as not safe.</p>
+      <ul className="mt-8 grid gap-1">
+        {days.map((d) => (
+          <li key={d.date} className="grid gap-3 bg-chalk p-4 sm:grid-cols-[8rem_1fr] sm:items-center">
+            <span className="font-bold">{dayLabel(d.date)}</span>
+            <div className="grid gap-2">
+              <div role="radiogroup" aria-label={`Is ${dayLabel(d.date)} safe to work?`} className="grid grid-cols-2 gap-1">
+                {([true, false] as const).map((safe) => (
+                  <button
+                    key={String(safe)}
+                    type="button"
+                    role="radio"
+                    aria-checked={d.safe === safe}
+                    onClick={() => set((s) => setDay(s, d.date, { safe }))}
+                    data-cursor={safe ? "Safe" : "Not safe"}
+                    className={cn(
+                      "step-tip p-3 text-left font-bold transition-[background-color,translate] duration-200 outline-none hover:-translate-y-0.5 focus-visible:ring-4 focus-visible:ring-graphite focus-visible:ring-inset",
+                      d.safe === safe ? (safe ? "bg-pencil" : "bg-graphite text-paper") : "bg-paper hover:bg-steel",
+                    )}
+                  >
+                    {safe ? "Safe" : "Not safe"}
+                  </button>
+                ))}
+              </div>
+              {d.safe === false && (
+                <TextInput label={`What will pull you away, ${dayLabel(d.date)}?`} isLabelHidden value={d.distraction} onChange={(v) => set((s) => setDay(s, d.date, { distraction: v }))} placeholder="What will pull you away?" />
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
       {!days.length && <p className="mt-6 text-lg font-semibold">There are no days left before it's due.</p>}
       <div className="mt-8 flex flex-wrap gap-3">
-        {last ? (
-          <Button label="These are my days" variant="primary" size="lg" isDisabled={!canMap(state, today)} onClick={() => set((s) => ({ ...s, mapped: true }))} data-cursor="Go" />
-        ) : (
-          <Button label="Next question" variant="primary" size="lg" onClick={() => setPass(pass + 1)} data-cursor="Next" />
-        )}
-        {pass > 0 && <Button label="Back" variant="ghost" size="lg" onClick={() => setPass(pass - 1)} />}
+        <Button label="These are my days" variant="primary" size="lg" isDisabled={!canMap(state, today)} onClick={() => set((s) => mapDays(s, today))} data-cursor="Go" />
       </div>
-      {last && !canMap(state, today) && days.length > 0 && <p className="mt-3">Mark every day, with at least one safe.</p>}
+      {!canMap(state, today) && days.length > 0 && <p className="mt-3">Mark at least one safe day.</p>}
     </div>
   )
 }
 
-const PLAN = [
-  { q: "What could you finish on each safe day?", note: "One piece per day, in your words. Leave a day blank to keep it free." },
-  { q: "What could go wrong? What would you do?", note: "Before you start, look at each piece and ask yourself both." },
-  { q: "", note: "A pre-mortem: imagine the plan already failed, then work out why while there's still time to fix it." },
-]
-
-// The student plans their own pieces, then their own obstacles and answers to them, then a pre-mortem.
+// The student plans each safe day's piece with what could go wrong and what they'd do, then a pre-mortem.
 // Nothing here suggests a piece, an obstacle or a fix.
 function Plan({ state, set }: Bench) {
   const today = isoDay(Date.now())
@@ -310,9 +284,8 @@ function Plan({ state, set }: Bench) {
   const safe = openDays(state, today).filter((d) => d.safe)
   const pieces = safe.filter((d) => d.piece.trim())
   const missed = state.days.filter((d) => d.result === "missed")
-  const last = pass === PLAN.length - 1
-  const ready = pass === 0 ? pieces.length > 0 : pass === 1 ? pieces.every((d) => d.risk.trim() && d.response.trim()) : canPlan(state, today)
-  const p = PLAN[pass]
+  const last = pass === 1
+  const ready = pass === 0 ? pieces.length > 0 && pieces.every((d) => d.risk.trim() && d.response.trim()) : canPlan(state, today)
 
   return (
     <div>
@@ -333,40 +306,34 @@ function Plan({ state, set }: Bench) {
       )}
       <AnimatePresence mode="wait">
         <motion.div key={pass} {...swap}>
-          <p className="font-semibold text-lead">Question {pass + 1} of {PLAN.length}</p>
-          <h3 className="display mt-2 text-4xl md:text-5xl">{last ? `Picture ${dayLabel(state.due)}. It isn't done.` : p.q}</h3>
-          <p className="mt-3 text-lg">{p.note}</p>
+          <p className="font-semibold text-lead">Question {pass + 1} of 2</p>
+          <h3 className="display mt-2 text-4xl md:text-5xl">{last ? `Picture ${dayLabel(state.due)}. It isn't done.` : "What could you finish on each safe day?"}</h3>
+          <p className="mt-3 text-lg">
+            {last ? "Work out why while there's still time to fix it." : "One piece per day, in your words, and what could go wrong with it. Leave a day blank to keep it free."}
+          </p>
 
           {pass === 0 && (
             <ul className="mt-8 grid gap-1">
               {safe.map((d) => (
-                <li key={d.date} className="grid gap-3 bg-chalk p-4 sm:grid-cols-[8rem_1fr] sm:items-center">
-                  <span className="font-bold">
+                <li key={d.date} className="grid gap-3 bg-chalk p-4 sm:grid-cols-[8rem_1fr]">
+                  <span className="font-bold sm:pt-2">
                     {dayLabel(d.date)}
-                    {d.going.trim() && <span className="block text-[15px] font-medium text-lead">{d.going}</span>}
                     {d.paused && d.result === null && <span className="block text-[15px] font-medium text-lead">Paused: {d.paused}</span>}
                   </span>
-                  <TextInput label={`What you'll finish, ${dayLabel(d.date)}`} isLabelHidden value={d.piece} onChange={(v) => set((s) => setDay(s, d.date, { piece: v }))} placeholder="One piece, in your words" />
+                  <div className="grid gap-2">
+                    <TextInput label={`What you'll finish, ${dayLabel(d.date)}`} isLabelHidden value={d.piece} onChange={(v) => set((s) => setDay(s, d.date, { piece: v }))} placeholder="One piece, in your words" />
+                    {d.piece.trim() && (
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <TextInput label="What could go wrong?" value={d.risk} onChange={(v) => set((s) => setDay(s, d.date, { risk: v }))} placeholder="In your words" />
+                        <TextInput label="What would you do?" value={d.response} onChange={(v) => set((s) => setDay(s, d.date, { response: v }))} placeholder="Your move" />
+                      </div>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
           )}
           {pass === 0 && !safe.length && <p className="mt-6 text-lg font-semibold">No safe days left. Change your days, or turn in what you have.</p>}
-
-          {pass === 1 && (
-            <ul className="mt-8 grid gap-1">
-              {pieces.map((d) => (
-                <li key={d.date} className="grid gap-3 bg-chalk p-4">
-                  <p className="font-bold">
-                    {dayLabel(d.date)}: {d.piece}
-                    {d.distraction.trim() && <span className="block text-[15px] font-medium text-lead">You said: {d.distraction}</span>}
-                  </p>
-                  <TextInput label="What could go wrong?" value={d.risk} onChange={(v) => set((s) => setDay(s, d.date, { risk: v }))} placeholder="In your words" />
-                  <TextInput label="What would you do?" value={d.response} onChange={(v) => set((s) => setDay(s, d.date, { response: v }))} placeholder="Your move, in your words" />
-                </li>
-              ))}
-            </ul>
-          )}
 
           {last && (
             <div className="mt-8 grid gap-5 bg-chalk p-5">
@@ -381,13 +348,13 @@ function Plan({ state, set }: Bench) {
         {last ? (
           <Button label="This is my plan" variant="primary" size="lg" isDisabled={!ready} onClick={() => set((s) => ({ ...s, planned: true }))} data-cursor="Go" />
         ) : (
-          <Button label="Next question" variant="primary" size="lg" isDisabled={!ready} onClick={() => setPass(pass + 1)} data-cursor="Next" />
+          <Button label="Next question" variant="primary" size="lg" isDisabled={!ready} onClick={() => setPass(1)} data-cursor="Next" />
         )}
-        {pass > 0 ? <Button label="Back" variant="ghost" size="lg" onClick={() => setPass(pass - 1)} /> : <Button label="Change my days" variant="ghost" size="lg" onClick={() => set((s) => ({ ...s, mapped: false }))} />}
+        {pass > 0 ? <Button label="Back" variant="ghost" size="lg" onClick={() => setPass(0)} /> : <Button label="Change my days" variant="ghost" size="lg" onClick={() => set((s) => ({ ...s, mapped: false }))} />}
         {pass === 0 && !safe.length && <TurnIn set={set} />}
       </div>
       {!ready && (pass > 0 || safe.length > 0) && (
-        <p className="mt-3">{pass === 0 ? "Write at least one piece." : pass === 1 ? "Answer both for every piece." : "Answer both before you test the plan."}</p>
+        <p className="mt-3">{pass === 0 ? (pieces.length ? "Answer both for every piece." : "Write at least one piece.") : "Answer both before you test the plan."}</p>
       )}
     </div>
   )

@@ -1,8 +1,8 @@
 # First Step
 
-A web app that helps students start big projects early and plan around their own distractions. The student names the project and its due date. The app lays out every day until then and asks, one question at a time: "What's going on each day before this is due?", "Which of those days will you probably get distracted, and by what?", "Which days are safe to work?"
+A web app that helps students start big projects early and plan around their own distractions. The student names the project and its due date. The app lays out every day until then and asks which days are safe to work, and what will pull them away on the others. Days left unmarked count as not safe.
 
-Then the student writes what they could finish on each safe day, what could go wrong with each piece and what they would do, and a pre-mortem ("Picture the due date. It isn't done. What went wrong?"). The app never writes the plan or suggests a piece, an obstacle or a fix.
+Then the student writes what they could finish on each safe day, with what could go wrong and what they would do, and a pre-mortem ("Picture the due date. It isn't done. What went wrong?"). The app never writes the plan or suggests a piece, an obstacle or a fix.
 
 On a planned day the student sets a 5, 10 or 15 minute timer on that day's piece. Finishing it checks the day in. If the timer ends first, the app offers 5 more minutes or asks for a smaller version of the piece. Some pieces can't be done yet, like when the student has to ask a teacher or a friend something first. The student pauses that piece and says what they are waiting for; it stops asking until they resume it, and meanwhile they can run the clock on another piece. If they get distracted mid-timer, the app asks what pulled them away, then they go back to it, pause the step, or stop for today. A day that passes without a check-in asks what got in the way, and the student fixes the plan and tries again until the project is turned in.
 

@@ -79,9 +79,13 @@ export function setDay(s: State, date: string, patch: Partial<Pick<Day, "going" 
 // Days the student can still change: today or later, not already checked in.
 export const openDays = (s: State, today: string) => s.days.filter((d) => d.date >= today && d.result === null)
 
-export function canMap(s: State, today: string): boolean {
-  const open = openDays(s, today)
-  return open.length > 0 && open.every((d) => d.safe !== null) && open.some((d) => d.safe)
+// One safe day is enough to go on: the student marks the safe ones and the rest count as not safe.
+export const canMap = (s: State, today: string): boolean => openDays(s, today).some((d) => d.safe)
+
+// Finish marking days: every open day left unmarked becomes not safe.
+export function mapDays(s: State, today: string): State {
+  if (!canMap(s, today)) return s
+  return { ...s, mapped: true, days: s.days.map((d) => (d.date >= today && d.result === null && d.safe === null ? { ...d, safe: false } : d)) }
 }
 
 // Before the plan is tested, every piece has an obstacle and an answer to it, and the pre-mortem is done.
