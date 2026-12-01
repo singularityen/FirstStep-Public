@@ -16,6 +16,7 @@ export type Day = {
   response: string // what they would do if it does
   result: "done" | "missed" | null // the check-in answer
   blocker: string // what got in the way, when missed
+  paused: string // why the student can't do this piece yet, "" when it isn't paused
 }
 
 export type State = {
@@ -55,7 +56,7 @@ export function workDays(due: string, now: number): string[] {
   return Array.from({ length: Math.max(n, 1) }, (_, i) => fmt(new Date(today.getFullYear(), today.getMonth(), today.getDate() + i)))
 }
 
-const blank = (date: string): Day => ({ date, going: "", distraction: "", safe: null, piece: "", risk: "", response: "", result: null, blocker: "" })
+const blank = (date: string): Day => ({ date, going: "", distraction: "", safe: null, piece: "", risk: "", response: "", result: null, blocker: "", paused: "" })
 
 export function begin(s: State, project: string, due: string, now: number): State {
   const p = project.trim()
@@ -93,7 +94,20 @@ export function canPlan(s: State, today: string): boolean {
 export const planDays = (s: State) => s.days.filter((d) => d.safe && d.piece.trim())
 
 // Planned days that have come and are still waiting for an answer, oldest first.
-export const pending = (s: State, today: string) => planDays(s).filter((d) => d.date <= today && d.result === null)
+export const pending = (s: State, today: string) => planDays(s).filter((d) => d.date <= today && d.result === null && !d.paused)
+
+// Pieces the student can work on now: planned, not checked in, not paused. Working ahead is fine.
+export const openPieces = (s: State) => planDays(s).filter((d) => d.result === null && !d.paused)
+
+// Some pieces can't be done yet (waiting on information, a part, a person). The student
+// pauses one and says why. A paused piece is not asked about until they resume it.
+export function pause(s: State, date: string, why: string): State {
+  const w = why.trim()
+  if (!w || !planDays(s).some((d) => d.date === date && d.result === null)) return s
+  return { ...s, days: s.days.map((d) => (d.date === date ? { ...d, paused: w } : d)), timer: s.timer?.date === date ? null : s.timer }
+}
+
+export const resume = (s: State, date: string): State => ({ ...s, days: s.days.map((d) => (d.date === date ? { ...d, paused: "" } : d)) })
 
 // A miss sends the student back to fix the plan.
 export function checkIn(s: State, date: string, done: boolean, blocker = ""): State {
@@ -104,11 +118,11 @@ export function checkIn(s: State, date: string, done: boolean, blocker = ""): St
 
 export const turnIn = (s: State, now: number): State => ({ ...s, turnedIn: isoDay(now), timer: null })
 
-// A clock can run on a planned day that has come and is still waiting for its check-in.
-const canTime = (s: State, date: string, now: number) => pending(s, isoDay(now)).some((d) => d.date === date)
+// The clock runs on any open piece, so the student can begin another step when one is paused.
+const canTime = (s: State, date: string) => openPieces(s).some((d) => d.date === date)
 
 export function startTimer(s: State, date: string, minutes: number, now: number): State {
-  if (!canTime(s, date, now)) return s
+  if (!canTime(s, date)) return s
   return { ...s, timer: { date, minutes, endsAt: now + minutes * 60_000 } }
 }
 
@@ -191,6 +205,7 @@ export function load(storage: StorageLike | undefined): State {
           response: str(d.response),
           result: d.result === "done" || d.result === "missed" ? d.result : null,
           blocker: str(d.blocker),
+          paused: str(d.paused),
         }),
       )
     const project = str(v.project)
@@ -204,7 +219,7 @@ export function load(storage: StorageLike | undefined): State {
       typeof t === "object" &&
       typeof t.minutes === "number" &&
       typeof t.endsAt === "number" &&
-      days.some((d) => d.date === t.date && d.safe && d.piece.trim() && d.result === null)
+      days.some((d) => d.date === t.date && d.safe && d.piece.trim() && d.result === null && !d.paused)
         ? { date: str(t.date), minutes: t.minutes, endsAt: t.endsAt }
         : null
     return {

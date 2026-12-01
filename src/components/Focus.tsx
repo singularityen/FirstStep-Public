@@ -8,8 +8,8 @@ import { Theme } from "@astryxdesign/core/theme"
 import { World } from "@/components/World"
 import { pencilTheme } from "@/lib/theme"
 import { cn } from "@/lib/utils"
-import { addMinutes, clock, finishPiece, remainingMs, shrinkPiece, stopTimer, type State, type Timer } from "@/lib/state"
-import type { Bench } from "@/components/Workbench"
+import { addMinutes, checkIn, clock, finishPiece, pause, remainingMs, shrinkPiece, stopTimer, type State, type Timer } from "@/lib/state"
+import { PauseForm, type Bench } from "@/components/Workbench"
 
 // Full-screen timer. The end time is stored, so a reload or a sleeping tab
 // cannot lose or stretch the countdown.
@@ -18,6 +18,9 @@ export function Focus({ state, timer, set }: Bench & { state: State; timer: Time
   const [now, setNow] = useState(Date.now)
   const [stuck, setStuck] = useState(false) // the student said "not yet"
   const [smaller, setSmaller] = useState("")
+  // Off the main path: the student got distracted, or the piece can't be done yet.
+  const [aside, setAside] = useState<"distracted" | "pause" | null>(null)
+  const [pulled, setPulled] = useState("") // what pulled them away
   const left = remainingMs(timer, now)
   const total = timer.minutes * 60_000
   const up = left === 0
@@ -88,14 +91,38 @@ export function Focus({ state, timer, set }: Bench & { state: State; timer: Time
             </div>
           </div>
 
-          {!up && (
-            <div className="flex flex-wrap gap-3">
-              <Button label="I finished it" variant="primary" size="lg" onClick={() => set(finishPiece)} data-cursor="Done" />
-              <Button label="Stop for now" variant="secondary" size="lg" onClick={() => set(stopTimer)} />
+          {aside === "pause" && (
+            <div className="max-w-xl bg-slate p-5">
+              <p className="display mb-4 text-3xl md:text-4xl">Some pieces have to wait.</p>
+              <PauseForm size="lg" onPause={(why) => set((s) => pause(s, timer.date, why))} onCancel={() => setAside(null)} />
             </div>
           )}
 
-          {up && !stuck && (
+          {aside === "distracted" && (
+            <div className="grid max-w-xl gap-4">
+              <p className="display text-3xl md:text-4xl">It happens. What pulled you away?</p>
+              <div className="bg-slate p-5">
+                <TextInput label="What pulled you away?" isLabelHidden value={pulled} onChange={setPulled} placeholder="In your words" size="lg" hasAutoFocus isRequired />
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <Button label="Back to it" variant="primary" size="lg" onClick={() => (setAside(null), setPulled(""))} data-cursor="Done" />
+                <Button label="Pause this step" variant="secondary" size="lg" isDisabled={!pulled.trim()} onClick={() => set((s) => pause(s, timer.date, pulled))} />
+                <Button label="Stop for today" variant="ghost" size="lg" isDisabled={!pulled.trim()} onClick={() => set((s) => checkIn(s, timer.date, false, pulled))} />
+              </div>
+              <p className="text-steel">Stopping for today counts as a miss, and you go back to fix your plan.</p>
+            </div>
+          )}
+
+          {!up && !aside && (
+            <div className="flex flex-wrap gap-3">
+              <Button label="I finished it" variant="primary" size="lg" onClick={() => set(finishPiece)} data-cursor="Done" />
+              <Button label="I got distracted" variant="secondary" size="lg" onClick={() => setAside("distracted")} />
+              <Button label="Pause this step" variant="secondary" size="lg" onClick={() => setAside("pause")} />
+              <Button label="Stop for now" variant="ghost" size="lg" onClick={() => set(stopTimer)} />
+            </div>
+          )}
+
+          {up && !stuck && !aside && (
             <div>
               <p role="alert" className="display mb-5 text-4xl md:text-5xl">Time. Did you finish?</p>
               <div className="flex flex-wrap gap-3">
@@ -105,7 +132,7 @@ export function Focus({ state, timer, set }: Bench & { state: State; timer: Time
             </div>
           )}
 
-          {up && stuck && (
+          {up && stuck && !aside && (
             <div className="grid max-w-xl gap-4">
               <p className="display text-3xl md:text-4xl">That's fine. Which one?</p>
               <Button label="Add 5 minutes" variant="primary" size="lg" onClick={() => (set((s) => addMinutes(s, 5, Date.now())), setStuck(false))} />
@@ -113,6 +140,7 @@ export function Focus({ state, timer, set }: Bench & { state: State; timer: Time
                 <TextInput label="What's a smaller version you could finish?" value={smaller} onChange={setSmaller} placeholder="Write it in your words" size="lg" isRequired />
                 <Button type="submit" label="Try that for 5 minutes" variant="secondary" size="lg" />
               </form>
+              <Button label="I can't do it yet: pause this step" variant="secondary" size="lg" onClick={() => setAside("pause")} />
               <Button label="Stop for now" variant="ghost" size="lg" onClick={() => set(stopTimer)} />
             </div>
           )}

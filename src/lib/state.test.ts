@@ -24,6 +24,9 @@ import {
   shrinkPiece,
   startTimer,
   stopTimer,
+  openPieces,
+  pause,
+  resume,
   type State,
 } from "./state.ts"
 
@@ -125,7 +128,7 @@ test("the clock runs on a planned day that has come, and finishing it checks the
   for (const d of s.days.slice(1)) s = setDay(s, d.date, { safe: false })
   s = { ...s, mapped: true, premortem: "Left it all for Monday", prevent: "Outline today", planned: true }
 
-  assert.equal(startTimer(s, "2026-11-21", 10, NOW), s) // not come yet
+  assert.equal(startTimer(s, "2026-11-21", 10, NOW), s) // not a planned piece
   s = startTimer(s, today, 10, NOW)
   assert.deepEqual(s.timer, { date: today, minutes: 10, endsAt: NOW + 10 * 60_000 })
   assert.equal(clock(remainingMs(s.timer!, NOW + 61_000)), "8:59")
@@ -158,4 +161,32 @@ test("a saved clock survives a reload only while its day is still open", () => {
   assert.equal(load(storage).timer, null)
   mem.set(STORAGE_KEY, JSON.stringify({ ...s, timer: { date: today, minutes: "ten", endsAt: 0 } }))
   assert.equal(load(storage).timer, null)
+})
+
+test("a piece can be paused with a reason, skipped for another, and resumed", () => {
+  const [d0, d1] = [isoDay(NOW), isoDay(NOW + DAY)]
+  let s = started()
+  s = setDay(setDay(s, d0, { safe: true, piece: "Interview Gran", risk: "r", response: "x" }), d1, { safe: true, piece: "Outline", risk: "r", response: "x" })
+  s = startTimer({ ...s, mapped: true, planned: true }, d0, 10, NOW)
+
+  assert.equal(pause(s, d0, "  "), s) // needs a reason
+  s = pause(s, d0, " Waiting for Gran to call back ")
+  assert.equal(s.days[0].paused, "Waiting for Gran to call back")
+  assert.equal(s.timer, null) // the clock on it stops
+  assert.deepEqual(pending(s, d0), []) // no check-in while paused
+  assert.deepEqual(openPieces(s).map((d) => d.date), [d1])
+  assert.equal(startTimer(s, d0, 10, NOW), s)
+
+  const ahead = startTimer(s, d1, 10, NOW) // begin another step instead
+  assert.equal(ahead.timer!.date, d1)
+  assert.equal(finishPiece(ahead).days[1].result, "done")
+
+  s = resume(s, d0)
+  assert.equal(s.days[0].paused, "")
+  assert.deepEqual(pending(s, d0).map((d) => d.date), [d0])
+
+  const mem = new Map<string, string>()
+  const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) }
+  save(storage, pause(s, d0, "Library closed"))
+  assert.equal(load(storage).days[0].paused, "Library closed")
 })

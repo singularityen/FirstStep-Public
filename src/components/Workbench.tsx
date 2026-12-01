@@ -19,9 +19,12 @@ import {
   initialState,
   isoDay,
   openDays,
+  openPieces,
+  pause,
   pending,
   planDays,
   progress,
+  resume,
   setDay,
   startTimer,
   step,
@@ -104,6 +107,7 @@ function dayLook(d: Day | undefined) {
   if (!d || d.safe === null) return "bg-slate"
   if (d.result === "done") return "bg-pencil"
   if (d.result === "missed") return "bg-lead"
+  if (d.paused) return "bg-steel"
   if (!d.safe) return "bg-slate outline-1 -outline-offset-1 outline-lead"
   return d.piece.trim() ? "bg-paper" : "bg-steel"
 }
@@ -114,6 +118,7 @@ function dayLine(d: Day) {
   else if (d.going.trim()) parts.push(d.going)
   if (d.distraction.trim()) parts.push(`watch out for ${d.distraction}`)
   if (d.result) parts.push(d.result === "done" ? "done" : `missed (${d.blocker})`)
+  else if (d.paused) parts.push(`paused (${d.paused})`)
   return parts.join(", ")
 }
 
@@ -339,6 +344,7 @@ function Plan({ state, set }: Bench) {
                   <span className="font-bold">
                     {dayLabel(d.date)}
                     {d.going.trim() && <span className="block text-[15px] font-medium text-lead">{d.going}</span>}
+                    {d.paused && d.result === null && <span className="block text-[15px] font-medium text-lead">Paused: {d.paused}</span>}
                   </span>
                   <TextInput label={`What you'll finish, ${dayLabel(d.date)}`} isLabelHidden value={d.piece} onChange={(v) => set((s) => setDay(s, d.date, { piece: v }))} placeholder="One piece, in your words" />
                 </li>
@@ -387,52 +393,124 @@ function Plan({ state, set }: Bench) {
   )
 }
 
+// The question a pause asks. A piece can wait on a teacher, a friend or anything else
+// that takes longer than a timer; the student says what, and it waits until they resume it.
+export const WAITING = "What are you waiting for? Who do you need to ask, and what?"
+
+// Asks why a piece can't be done yet, then pauses it. Used here, in the timer and in the check-in.
+export function PauseForm({ onPause, onCancel, size }: { onPause: (why: string) => void; onCancel: () => void; size?: "lg" }) {
+  const [why, setWhy] = useState("")
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (why.trim()) onPause(why)
+  }
+  return (
+    <form onSubmit={submit} className="grid gap-3">
+      <TextInput label={WAITING} value={why} onChange={setWhy} placeholder="In your words" size={size} hasAutoFocus isRequired />
+      <div className="flex flex-wrap gap-3">
+        <Button type="submit" label="Pause this step" variant="primary" size={size} isDisabled={!why.trim()} data-cursor="Pause" />
+        <Button label="Cancel" variant="ghost" size={size} onClick={onCancel} />
+      </div>
+    </form>
+  )
+}
+
 // The plan under test: every planned day, and a check-in once its day comes.
+// A piece that can't be done yet can be paused with a reason, and resumed later.
 function Test({ state, set, ask }: Bench & { ask: (date: string) => void }) {
   const today = isoDay(Date.now())
   const plan = planDays(state)
   const { done, total } = progress(state)
-  // The clock runs on the piece whose day has come: today's if it has one, else the oldest still open.
-  const open = pending(state, today)
-  const now = open.find((d) => d.date === today) ?? open[0]
+  const [pausing, setPausing] = useState<string | null>(null)
+  // The clock runs on the piece the student picks. It starts on today's, or the oldest one waiting,
+  // but any open piece works: that is how you begin another step while one is paused.
+  const open = openPieces(state)
+  const waiting = pending(state, today)
+  const [chosen, setChosen] = useState("")
+  const pick = open.find((d) => d.date === chosen) ?? waiting.find((d) => d.date === today) ?? waiting[0] ?? open[0]
   const [minutes, setMinutes] = useState("10")
+  const paused = plan.filter((d) => d.paused && d.result === null).length
 
   return (
     <div>
       <h3 className="display text-5xl md:text-6xl">{done ? "Holding up. Keep going." : "Now test it."}</h3>
-      <p className="mt-3 text-lg">On each safe day, come back and say whether you got your piece done. {done} of {total} so far.</p>
+      <p className="mt-3 text-lg">
+        On each safe day, come back and say whether you got your piece done. {done} of {total} so far{paused ? `, ${paused} paused` : ""}.
+      </p>
       <ul className="mt-8 grid gap-1">
         {plan.map((d) => {
-          const due = d.result === null && d.date <= today
+          const openDay = d.result === null
+          const due = openDay && !d.paused && d.date <= today
           return (
-            <li key={d.date} className={cn("step-tip grid gap-3 p-4 sm:grid-cols-[8rem_1fr_auto] sm:items-center", d.result === "done" ? "bg-pencil" : due ? "bg-paper outline-2 -outline-offset-2 outline-graphite" : "bg-chalk")}>
+            <li
+              key={d.date}
+              className={cn(
+                "step-tip grid gap-3 p-4 sm:grid-cols-[8rem_1fr_auto] sm:items-center",
+                d.result === "done" ? "bg-pencil" : d.paused && openDay ? "bg-steel" : due ? "bg-paper outline-2 -outline-offset-2 outline-graphite" : "bg-chalk",
+              )}
+            >
               <span className="font-bold">{d.date === today ? "Today" : dayLabel(d.date)}</span>
               <span className={cn("text-lg font-semibold", d.result === "missed" && "text-lead line-through")}>
                 {d.piece}
-                {d.risk && (
-                  <span className="block text-[15px] font-medium text-lead no-underline">
-                    If {d.risk}: {d.response}
-                  </span>
+                {d.paused && openDay ? (
+                  <span className="block text-[15px] font-medium text-graphite no-underline">Paused: {d.paused}</span>
+                ) : (
+                  d.risk && (
+                    <span className="block text-[15px] font-medium text-lead no-underline">
+                      If {d.risk}: {d.response}
+                    </span>
+                  )
                 )}
               </span>
-              {due ? (
-                <Button label="Check in" variant="primary" onClick={() => ask(d.date)} data-cursor="Check" />
-              ) : (
-                <span className="font-semibold">{d.result === "done" ? "Done" : d.result === "missed" ? "Missed" : "Coming up"}</span>
+              <span className="flex flex-wrap items-center gap-2">
+                {d.paused && openDay ? (
+                  <Button label="Resume" variant="primary" onClick={() => set((s) => resume(s, d.date))} data-cursor="Resume" />
+                ) : due ? (
+                  <Button label="Check in" variant="primary" onClick={() => ask(d.date)} data-cursor="Check" />
+                ) : (
+                  <span className="font-semibold">{d.result === "done" ? "Done" : d.result === "missed" ? "Missed" : "Coming up"}</span>
+                )}
+                {openDay && !d.paused && pausing !== d.date && <Button label="Pause" variant="ghost" onClick={() => setPausing(d.date)} />}
+              </span>
+              {pausing === d.date && (
+                <div className="sm:col-span-3">
+                  <PauseForm onPause={(why) => (set((s) => pause(s, d.date, why)), setPausing(null))} onCancel={() => setPausing(null)} />
+                </div>
               )}
             </li>
           )
         })}
       </ul>
-      {now && (
-        <div className="mt-8 flex flex-wrap items-center gap-4">
-          <SegmentedControl value={minutes} onChange={setMinutes} label="Timer length" size="lg">
-            {MINUTES.map((m) => (
-              <SegmentedControlItem key={m} value={String(m)} label={`${m} min`} />
+      {pick && (
+        <div className="mt-10">
+          <p className="font-semibold text-lead">Run the clock on</p>
+          <div role="radiogroup" aria-label="Piece to work on" className="mt-3 grid gap-1 sm:grid-cols-2">
+            {open.map((d) => (
+              <button
+                key={d.date}
+                type="button"
+                role="radio"
+                aria-checked={pick.date === d.date}
+                onClick={() => setChosen(d.date)}
+                data-cursor="Pick"
+                className={cn(
+                  "step-tip p-4 text-left text-lg font-bold transition-[background-color,translate] duration-200 outline-none hover:-translate-y-0.5 focus-visible:ring-4 focus-visible:ring-graphite focus-visible:ring-inset",
+                  pick.date === d.date ? "bg-pencil" : "bg-chalk hover:bg-steel",
+                )}
+              >
+                {d.piece}
+                <span className="block text-[15px] font-medium text-lead">{d.date === today ? "Today" : dayLabel(d.date)}</span>
+              </button>
             ))}
-          </SegmentedControl>
-          <Button label="Start the clock" variant="primary" size="lg" onClick={() => set((s) => startTimer(s, now.date, Number(minutes), Date.now()))} data-cursor="Start" />
-          <p className="w-full">On: {now.piece}</p>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center gap-4">
+            <SegmentedControl value={minutes} onChange={setMinutes} label="Timer length" size="lg">
+              {MINUTES.map((m) => (
+                <SegmentedControlItem key={m} value={String(m)} label={`${m} min`} />
+              ))}
+            </SegmentedControl>
+            <Button label="Start the clock" variant="primary" size="lg" onClick={() => set((s) => startTimer(s, pick.date, Number(minutes), Date.now()))} data-cursor="Start" />
+          </div>
         </div>
       )}
       <p className="mt-6 text-lg">
