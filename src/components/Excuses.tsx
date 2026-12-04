@@ -45,15 +45,20 @@ export function Excuses() {
           onMouseLeave={() => setHeadingHovered(false)}
           className="md:col-span-7"
         >
-          <span className="relative inline-block overflow-visible">
-            <span className="rise display text-[clamp(2.5rem,1rem+4.4vw,5.5rem)]">Cross out your excuses.</span>
-            <motion.span
-              aria-hidden
-              initial={false}
-              animate={{ scaleX: headingHovered ? 1 : 0 }}
-              transition={{ type: "spring", stiffness: 260, damping: 26 }}
-              className="absolute top-[55%] -right-1 -left-1 h-[0.14em] origin-left bg-graphite"
-            />
+          <span className="rise display text-[clamp(2.5rem,1rem+4.4vw,5.5rem)]">
+            {["Cross", "out", "your", "excuses."].map((w) => (
+              <span key={w} className="relative inline-block overflow-visible">
+                <span>{w}</span>
+                <motion.span
+                  aria-hidden
+                  initial={false}
+                  animate={{ scaleX: headingHovered ? 1 : 0 }}
+                  transition={{ type: "spring", stiffness: 260, damping: 26 }}
+                  className="absolute top-[55%] -right-1 -left-1 h-[0.14em] origin-left bg-graphite"
+                />
+                <span className="inline-block w-[0.25em]" />
+              </span>
+            ))}
           </span>
         </h2>
         <p aria-live="polite" className="text-lg font-semibold md:col-span-4 md:col-start-9 md:text-right md:text-xl">
