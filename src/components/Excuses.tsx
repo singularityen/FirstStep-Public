@@ -46,14 +46,14 @@ export function Excuses() {
           className="md:col-span-7"
         >
           <span className="rise display text-[clamp(2.5rem,1rem+4.4vw,5.5rem)]">
-            {["Cross", "out", "your", "excuses."].map((w) => (
+            {["Cross", "out", "your", "excuses."].map((w, i) => (
               <span key={w} className="relative inline-block overflow-visible">
                 <span>{w}</span>
                 <motion.span
                   aria-hidden
                   initial={false}
                   animate={{ scaleX: headingHovered ? 1 : 0 }}
-                  transition={{ type: "spring", stiffness: 260, damping: 26 }}
+                  transition={{ type: "spring", stiffness: 260, damping: 26, delay: i * 0.18 }}
                   className="absolute top-[55%] -right-1 -left-1 h-[0.14em] origin-left bg-graphite"
                 />
                 <span className="inline-block w-[0.25em]" />
