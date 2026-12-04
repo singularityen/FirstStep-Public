@@ -22,6 +22,7 @@ export function Excuses() {
   const root = useRef<HTMLElement>(null)
   const lenis = useLenis()
   const [struck, setStruck] = useState<Set<number>>(new Set())
+  const [headingHovered, setHeadingHovered] = useState(false)
   const left = EXCUSES.length - struck.size
   const flip = (i: number) => setStruck((s) => (s.has(i) ? (s.delete(i), new Set(s)) : new Set(s).add(i)))
 
@@ -39,7 +40,22 @@ export function Excuses() {
     <section ref={root} id="excuses" data-tone="light" className="relative isolate overflow-clip px-5 py-28 text-graphite md:px-10 md:py-44">
       <World kind="scribble" />
       <div className="grid gap-6 md:grid-cols-12 md:items-end">
-        <h2 className="rise display text-[clamp(2.5rem,1rem+4.4vw,5.5rem)] md:col-span-7">Cross out your excuses.</h2>
+        <h2
+          onMouseEnter={() => setHeadingHovered(true)}
+          onMouseLeave={() => setHeadingHovered(false)}
+          className="rise display text-[clamp(2.5rem,1rem+4.4vw,5.5rem)] md:col-span-7"
+        >
+          <span className="relative inline-block">
+            <span>Cross out your excuses.</span>
+            <motion.span
+              aria-hidden
+              initial={false}
+              animate={{ scaleX: headingHovered ? 1 : 0 }}
+              transition={{ type: "spring", stiffness: 260, damping: 26 }}
+              className="absolute top-[55%] -right-1 -left-1 h-[0.1em] origin-left bg-graphite"
+            />
+          </span>
+        </h2>
         <p aria-live="polite" className="text-lg font-semibold md:col-span-4 md:col-start-9 md:text-right md:text-xl">
           {left ? `Press one to strike it. ${left} still standing.` : "Nothing left standing."}
         </p>
@@ -57,7 +73,7 @@ export function Excuses() {
                 data-cursor={on ? "Undo" : "Strike"}
                 className="group flex w-full gap-5 py-5 text-left outline-none focus-visible:bg-graphite/10"
               >
-                <svg viewBox="0 0 20 20" aria-hidden className={cn("mt-2 size-5 shrink-0 transition-transform duration-300 group-hover:-translate-y-1", on ? "fill-graphite/40" : "fill-graphite")}>
+                <svg viewBox="0 0 20 20" aria-hidden className={cn("mt-2 size-5 shrink-0 transition-transform duration-300", on ? "fill-graphite/40" : "fill-graphite")}>
                   <path d="M0 20V10h10V0h10v20z" />
                 </svg>
                 <span className="grow">

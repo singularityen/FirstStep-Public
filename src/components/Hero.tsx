@@ -58,10 +58,10 @@ export function Hero({ ready, state, set }: Bench & { ready: boolean }) {
   )
 
   return (
-    <section ref={root} id="top" data-tone="light" className="relative isolate flex min-h-svh flex-col md:min-h-[max(100svh,46rem)] overflow-clip bg-paper pt-28 md:block md:pt-36">
+    <section ref={root} id="top" data-tone="light" className="relative isolate flex min-h-svh flex-col md:min-h-[max(100svh,46rem)] bg-paper pt-28 md:block md:pt-36">
       {/* Full width box over the stage: only the text itself takes the pointer, so the form under it stays clickable. */}
-      <div className="pointer-events-none relative z-10 px-5 *:pointer-events-auto md:px-10">
-        <h1 className="hero-h display max-w-[11ch] text-[clamp(2.6rem,0.6rem+6.4vw,7.75rem)] text-balance text-graphite">Start before you feel ready.</h1>
+      <div className="pointer-events-none relative z-10 px-5 *:pointer-events-auto md:px-10 overflow-visible">
+        <h1 className="hero-h display max-w-[11ch] text-[clamp(2.6rem,0.6rem+6.4vw,7.75rem)] text-balance text-graphite overflow-visible">Start before you feel ready.</h1>
         <p className="hero-in mt-8 max-w-[34ch] text-lg leading-snug md:max-w-[30vw] md:text-xl">
           First Step is a free tool for big school projects. It asks the questions, you write the small pieces, and a ten-minute timer gets you going today.
         </p>
