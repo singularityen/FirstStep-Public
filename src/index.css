@@ -1,0 +1,148 @@
+/* Astryx docs: this layer order must sit above the Tailwind import, or the cascade inverts. */
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/schibsted-grotesk";
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+@import "lenis/dist/lenis.css";
+
+@theme inline {
+  --font-sans: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  /* A pencil and the paper under it: one ground, one ink, one accent, two greys between. */
+  --color-paper: #ffffff;
+  --color-chalk: #ececec;
+  --color-steel: #c9c9cd;
+  --color-lead: #55555c;
+  --color-slate: #34343b;
+  --color-graphite: #1d1d20;
+  --color-pencil: #ffc61a;
+}
+
+:root {
+  --background: #ffffff;
+  --foreground: #1d1d20;
+  --card: #ececec;
+  --card-foreground: #1d1d20;
+  --popover: #1d1d20;
+  --popover-foreground: #ffffff;
+  --primary: #1d1d20;
+  --primary-foreground: #ffffff;
+  --secondary: #ececec;
+  --secondary-foreground: #1d1d20;
+  --muted: #ececec;
+  --muted-foreground: #55555c;
+  --accent: #ffc61a;
+  --accent-foreground: #1d1d20;
+  --destructive: #1d1d20;
+  --border: #c9c9cd;
+  --input: #1d1d20;
+  --ring: #1d1d20;
+  --radius: 0;
+  /* The step: how deep and how wide the notch is wherever the motif cuts a corner. */
+  --riser: 2.75rem;
+  --tread: 7rem;
+}
+
+/* Display type: heavy, letters almost touching, sentence case. */
+@utility display {
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+}
+
+/* The motif. A corner cut by one stair step (riser down, tread across). */
+@utility step-cut {
+  clip-path: polygon(0 var(--riser), var(--tread) var(--riser), var(--tread) 0, 100% 0, 100% 100%, 0 100%);
+}
+/* The same step, small, on the top right of buttons and frames. */
+@utility step-tip {
+  clip-path: polygon(0 0, calc(100% - var(--s, 0.55em)) 0, calc(100% - var(--s, 0.55em)) var(--s, 0.55em), 100% var(--s, 0.55em), 100% 100%, 0 100%);
+}
+
+/* The hero stage: a step cut at (--L, --T), --tw wide and --r deep. GSAP tweens the four. */
+@media (min-width: 48rem) {
+  .hero-stage {
+    clip-path: polygon(var(--L) calc(var(--T) + var(--r)), calc(var(--L) + var(--tw)) calc(var(--T) + var(--r)), calc(var(--L) + var(--tw)) var(--T), 100% var(--T), 100% 100%, var(--L) 100%);
+  }
+}
+
+/* Found pictures share one treatment: graphite grey, colour back under the pointer. */
+@utility pic {
+  object-fit: cover;
+  filter: grayscale(1) contrast(1.08);
+  transition: filter 0.4s;
+  &:hover {
+    filter: none;
+  }
+}
+
+/* SplitText masks clip at the line box; tight display leading would cut descenders. */
+.cut-mask {
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+}
+
+/* The custom cursor replaces the native one only while it is running (see Cursor.tsx). */
+html.custom-cursor,
+html.custom-cursor * {
+  cursor: none !important;
+}
+/* Popovers (the date picker) sit in the browser's top layer, above the custom cursor, so they keep the native one. */
+html.custom-cursor :popover-open,
+html.custom-cursor :popover-open * {
+  cursor: default !important;
+}
+html.custom-cursor :popover-open :is(button, [role="button"], [role="gridcell"]) {
+  cursor: pointer !important;
+}
+html.custom-cursor :popover-open :is(input, textarea) {
+  cursor: text !important;
+}
+
+::selection {
+  background: #ffc61a;
+  color: #1d1d20;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "ss01";
+  }
+  html {
+    @apply font-sans;
+  }
+  /* The Astryx theme paints headings and paragraphs its own text color; ours inherit. */
+  h1, h2, h3, h4, h5, h6, p, small {
+    color: inherit;
+  }
+}
