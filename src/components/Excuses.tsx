@@ -21,17 +21,26 @@ const EXCUSES = [
 export function Excuses() {
   const root = useRef<HTMLElement>(null)
   const lenis = useLenis()
+  const strikeTl = useRef<gsap.core.Timeline | null>(null)
   const [struck, setStruck] = useState<Set<number>>(new Set())
-  const [headingHovered, setHeadingHovered] = useState(false)
   const left = EXCUSES.length - struck.size
   const flip = (i: number) => setStruck((s) => (s.has(i) ? (s.delete(i), new Set(s)) : new Set(s).add(i)))
 
   useGSAP(
     () => {
+      const lines = gsap.utils.toArray<HTMLElement>(".head-strike")
+      const tl = gsap.timeline({ paused: true })
+      lines.forEach((l, i) => tl.to(l, { scaleX: 1, duration: 0.18, ease: "power2.out" }, i * 0.16))
+      strikeTl.current = tl
+
       const mm = gsap.matchMedia()
       mm.add(MOTION_OK, () => {
         gsap.from(".ex-row", { x: -40, autoAlpha: 0, duration: 0.7, stagger: 0.06, ease: "power3.out", scrollTrigger: { trigger: ".ex-list", start: "top 80%", once: true } })
       })
+
+      return () => {
+        strikeTl.current?.kill()
+      }
     },
     { scope: root },
   )
@@ -41,20 +50,18 @@ export function Excuses() {
       <World kind="scribble" />
       <div className="grid gap-6 md:grid-cols-12 md:items-end">
         <h2
-          onMouseEnter={() => setHeadingHovered(true)}
-          onMouseLeave={() => setHeadingHovered(false)}
+          onMouseEnter={() => strikeTl.current?.play()}
+          onMouseLeave={() => strikeTl.current?.reverse()}
           className="md:col-span-7"
         >
           <span className="rise display text-[clamp(2.5rem,1rem+4.4vw,5.5rem)]">
-            {["Cross", "out", "your", "excuses."].map((w, i) => (
+            {["Cross", "out", "your", "excuses."].map((w) => (
               <span key={w} className="relative inline-block overflow-visible">
                 <span>{w}</span>
-                <motion.span
+                <span
                   aria-hidden
-                  initial={false}
-                  animate={{ scaleX: headingHovered ? 1 : 0 }}
-                  transition={{ type: "spring", stiffness: 260, damping: 26, delay: i * 0.18 }}
-                  className="absolute top-[55%] -right-1 -left-1 h-[0.14em] origin-left bg-graphite"
+                  className="head-strike absolute top-[55%] -right-1 -left-1 h-[0.14em] origin-left bg-graphite"
+                  style={{ transform: "scaleX(0)" }}
                 />
                 <span className="inline-block w-[0.25em]" />
               </span>
