@@ -32,7 +32,7 @@ export function Excuses() {
       const lines = gsap.utils.toArray<HTMLElement>(".head-strike")
       strikeEls.current = lines as unknown as HTMLSpanElement[]
       const tl = gsap.timeline({ paused: true })
-      lines.forEach((l, i) => tl.to(l, { scaleX: 1, duration: 0.18, ease: "none" }, i * 0.08))
+      lines.forEach((l, i) => tl.to(l, { scaleX: 1, duration: 0.18, ease: "none" }, i * 0.18))
       strikeTl.current = tl
 
       const mm = gsap.matchMedia()
