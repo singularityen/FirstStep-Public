@@ -43,16 +43,16 @@ export function Excuses() {
         <h2
           onMouseEnter={() => setHeadingHovered(true)}
           onMouseLeave={() => setHeadingHovered(false)}
-          className="rise display text-[clamp(2.5rem,1rem+4.4vw,5.5rem)] md:col-span-7"
+          className="md:col-span-7"
         >
-          <span className="relative inline-block">
-            <span>Cross out your excuses.</span>
+          <span className="relative inline-block overflow-visible">
+            <span className="rise display text-[clamp(2.5rem,1rem+4.4vw,5.5rem)]">Cross out your excuses.</span>
             <motion.span
               aria-hidden
               initial={false}
               animate={{ scaleX: headingHovered ? 1 : 0 }}
               transition={{ type: "spring", stiffness: 260, damping: 26 }}
-              className="absolute top-[55%] -right-1 -left-1 h-[0.1em] origin-left bg-graphite"
+              className="absolute top-[55%] -right-1 -left-1 h-[0.14em] origin-left bg-graphite"
             />
           </span>
         </h2>
