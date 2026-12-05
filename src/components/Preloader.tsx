@@ -1,93 +1,172 @@
 import { useRef } from "react"
 import { gsap, useGSAP } from "@/lib/gsap"
 
-const STEPS = 5
+const COLUMNS = 5
+const YELLOW = "#ffc61a"
+const STEEL = "#c9c9cd"
 
-// The site's whole idea in four seconds. The staircase sets itself up in hard notches, like the
-// headings do. The yellow square stands at the foot of it, edges toward the first riser, backs
-// off, edges in again: not ready. Then it goes. It climbs each riser in four notches and walks
-// each tread, and every tread it crosses turns yellow behind it, the way a done day does in the
-// tool. The first step is slow; each one after is quicker, because the last one is something to
-// stand on. On the top step it settles. The page leaves as a staircase, one column at a time.
-// Only runs when motion is allowed (App skips it otherwise).
+// The name first, then what a student actually does with the tool. They name the project (and fix
+// a typo, like anyone), sit on the next question a moment too long, write the one piece they can do
+// today and mark it, and the ten-minute clock starts: 10:00, then 9:59. That tick is the point.
+// Changes are hard cuts, the way a real screen changes, not fades. Then the paper lifts away in
+// columns like a staircase. Only runs when motion is allowed (App skips it otherwise).
+
+// A key: type a character, or "<" to delete one. `wait` is the pause before it, in seconds.
+type Key = { key: string; wait: number }
+
+// Human rhythm: quick inside a word, a beat at spaces, a longer stall where you'd think.
+function keys(text: string, first = 0): Key[] {
+  return [...text].map((key, i) => ({ key, wait: i === 0 ? first : key === " " ? 0.13 : 0.035 + ((i * 7) % 5) * 0.01 }))
+}
+
+const PROJECT: Key[] = [...keys("History esa", 0.3), { key: "y", wait: 0.05 }, { key: "<", wait: 0.32 }, { key: "<", wait: 0.06 }, ...keys("say").map((k, i) => ({ ...k, wait: i ? k.wait : 0.1 }))]
+const PIECE: Key[] = [...keys("Find three", 0.75), ...keys(" sources")]
+
+// The clock's readings, right-aligned to five characters, and for each character position the
+// run of characters it shows in turn.
+const TICKS = ["10:00", "9:59", "9:58", "9:57"].map((s) => s.padStart(5, " "))
+const REELS = [0, 1, 2, 3, 4].map((p) => TICKS.map((s) => s[p]).filter((c, i, a) => i === 0 || c !== a[i - 1]))
+
 export function Preloader({ onDone }: { onDone: () => void }) {
   const root = useRef<HTMLDivElement>(null)
   useGSAP(
     () => {
-      const blocks = gsap.utils.toArray<HTMLElement>(".pre-block")
-      const fills = gsap.utils.toArray<HTMLElement>(".pre-fill")
-      const hop = document.querySelector<HTMLElement>(".pre-hop")!
-      const half = hop.offsetWidth / 2
-      // The square's centre, standing against the riser of block i.
-      const foot = (i: number) => blocks[i].offsetLeft - half
       const tl = gsap.timeline({ onComplete: onDone })
+      const type = (target: string, script: Key[]) => {
+        const el = root.current!.querySelector<HTMLElement>(target)!
+        let text = ""
+        for (const { key, wait } of script) {
+          tl.call(() => {
+            text = key === "<" ? text.slice(0, -1) : text + key
+            el.textContent = text
+          }, [], `+=${wait}`)
+        }
+      }
+      // The caret blinks in hard on/off steps, like a real one.
+      const blink = gsap.to(".pre-caret", { autoAlpha: 0, duration: 0.53, ease: "steps(1)", repeat: -1, yoyo: true })
+      // Out of the layout until they appear.
+      gsap.set([".pre-a", ".pre-b", ".pre-clock"], { display: "none" })
 
-      // Set up: the word rises, the stairs come up in notches, left to right.
-      tl.from(".pre-word", { yPercent: 110, duration: 0.8, ease: "power3.out" })
-        .from(blocks, { scaleY: 0, transformOrigin: "50% 100%", duration: 0.5, stagger: 0.09, ease: "steps(4)" }, 0.15)
-        .set(hop, { autoAlpha: 1, x: half * 1.5, y: 0 })
-        .from(".pre-body", { scaleY: 0, duration: 0.25, ease: "steps(3)" })
+      // 0. The name. It sits where the site's header logo sits, at the logo's size. Measured there
+      // with its full text, it starts out moved to the middle of the screen and scaled up, the
+      // step glyph stamps down, and the name is typed after it. Then it slides up into the
+      // logo's place and stays there as the header while the rest plays.
+      const name = root.current!.querySelector<HTMLElement>(".pre-name")!
+      const r = name.getBoundingClientRect()
+      const big = Math.min((window.innerWidth * 0.62) / r.width, (window.innerHeight * 0.28) / r.height)
+      gsap.set(name, { x: window.innerWidth / 2 - (r.left + r.width / 2), y: window.innerHeight / 2 - (r.top + r.height / 2), scale: big, transformOrigin: "50% 50%" })
+      gsap.set(".pre-glyph", { autoAlpha: 0 })
+      root.current!.querySelector(".pre-name-text")!.textContent = ""
+      tl.set(".pre-glyph", { autoAlpha: 1 }, 0.35)
+        .fromTo(".pre-glyph", { scale: 1.5 }, { scale: 1, duration: 0.18, ease: "power4.in" }, "<")
+      type(".pre-name-text", keys("First Step", 0.3))
+      tl.set(".pre-name .pre-caret", { display: "none" }, "+=0.5")
+        // force3D off: a 2D transform keeps the big text sharp instead of a blurry scaled layer.
+        .to(name, { x: 0, y: 0, scale: 1, duration: 0.65, ease: "power4.inOut", force3D: false }, "+=0.1")
 
-      // Hesitation: two tries at the first riser, the second shorter and quicker to give up.
-      const gap = foot(0) - half * 1.5
-      tl.to(hop, { x: `+=${gap * 0.55}`, duration: 0.42, ease: "power2.out" }, "+=0.35")
-        .to(hop, { x: `-=${gap * 0.4}`, duration: 0.3, ease: "power2.inOut" }, "+=0.28")
-        .to(hop, { x: `+=${gap * 0.3}`, duration: 0.22, ease: "power2.out" }, "+=0.18")
-        .to(".pre-body", { scaleY: 0.86, duration: 0.12, ease: "power2.in" }, "+=0.22") // a breath in
-        .to(".pre-body", { scaleY: 1, duration: 0.1, ease: "power2.out" })
+      // 1. The project. The question is just there, like a form is.
+      tl.set(".pre-a", { display: "block" }, "+=0.15")
+      type(".pre-a-text", PROJECT)
 
-      // The climb. Each step takes about 0.72 of the one before.
-      let pace = 0.62
-      blocks.forEach((b, i) => {
-        const top = -b.offsetHeight
-        const next = i + 1 < blocks.length ? foot(i + 1) : b.offsetLeft + b.offsetWidth / 2
-        tl.to(hop, { x: foot(i), duration: pace * 0.35, ease: "power1.inOut" })
-          // Up the riser in four notches.
-          .to(hop, { y: top, duration: pace * 0.4, ease: "steps(4)" })
-          // Across the tread; the tread goes yellow under it as it walks.
-          .addLabel(`tread${i}`)
-          .to(hop, { x: next, duration: pace * 0.6, ease: i + 1 < blocks.length ? "power1.inOut" : "power2.out" }, `tread${i}`)
-          .to(fills[i], { scaleX: Math.min(1, (next + half - b.offsetLeft) / b.offsetWidth), duration: pace * 0.6, ease: i + 1 < blocks.length ? "power1.inOut" : "power2.out" }, `tread${i}`)
-        pace *= 0.72
-      })
+      // 2. The question that's harder to answer. The first answer goes grey.
+      tl.set(".pre-a", { color: STEEL }, "+=0.35")
+        .set(".pre-a .pre-caret", { display: "none" }, "<")
+        .set(".pre-b", { display: "block" }, "<")
+      type(".pre-b-text", PIECE)
 
-      // Top step: it settles once, the last tread finishes filling, a beat to look at it.
-      // It turns graphite as it lands, so it still reads against a staircase that is all yellow now.
-      tl.to(".pre-body", { scaleY: 0.8, scaleX: 1.12, duration: 0.08, ease: "power2.in" })
-        .set(".pre-body", { backgroundColor: "#1d1d20" })
-        .to(".pre-body", { scaleY: 1, scaleX: 1, duration: 0.3, ease: "power3.out" })
-        .to(fills[fills.length - 1], { scaleX: 1, duration: 0.3, ease: "power2.out" }, "<")
+      // 3. The piece gets marked with a highlighter: this is the one.
+      tl.set(".pre-b .pre-caret", { display: "none" }, "+=0.25")
+        .to(".pre-b-text", { backgroundSize: "100% 0.42em", duration: 0.4, ease: "power1.inOut" })
 
-      // Leave as a staircase: the content lifts away, then the paper goes up in columns.
-      tl.to(".pre-content", { yPercent: -12, autoAlpha: 0, duration: 0.4, ease: "power2.in" }, "+=0.45")
-        .to(".pre-col", { yPercent: -100, duration: 0.7, stagger: 0.07, ease: "power4.inOut" }, "-=0.15")
+      // 4. The clock. It holds at 10:00 for a breath, then counts down in real seconds. Only the
+      // digits that change move, all together: each one's reel rolls down, the new digit coming in
+      // from above. The leading 1 of 10 rolls away and its slot closes in the same time.
+      const reels = gsap.utils.toArray<HTMLElement>(".pre-reel")
+      const shown = REELS.map(() => 0)
+      reels.forEach((r, p) => gsap.set(r, { yPercent: (-100 * (REELS[p].length - 1)) / REELS[p].length }))
+      tl.set(".pre-clock", { display: "flex" }, "+=0.3")
+        .from(".pre-clock", { yPercent: 30, autoAlpha: 0, duration: 0.5, ease: "power3.out" }, "<")
+        .addLabel("run", "+=0.9")
+      for (let t = 1; t < TICKS.length; t++) {
+        for (let p = 0; p < 5; p++) {
+          if (TICKS[t][p] === TICKS[t - 1][p]) continue
+          const n = REELS[p].length
+          const at = `run+=${t - 1}`
+          tl.to(reels[p], { yPercent: (-100 * (n - 1 - ++shown[p])) / n, duration: 0.55, ease: "power3.inOut" }, at)
+          if (TICKS[t][p] === " ") tl.to(reels[p].parentElement, { width: 0, duration: 0.55, ease: "power3.inOut" }, at)
+        }
+      }
+
+      // 5. Off it goes: the words lift away, the paper goes up in columns over a layer of pencil
+      // yellow, and the yellow follows a beat behind.
+      tl.call(() => blink.kill(), [], "+=0.4")
+        .to(".pre-content", { yPercent: -10, autoAlpha: 0, duration: 0.35, ease: "power2.in" }, "<")
+        .to(".pre-col", { yPercent: -100, duration: 0.7, stagger: 0.07, ease: "power4.inOut" }, "-=0.1")
+        .to(".pre-under", { yPercent: -100, duration: 0.7, stagger: 0.07, ease: "power4.inOut" }, "<0.2")
     },
     { scope: root },
   )
+  const caret = <span className="pre-caret ml-[0.04em] inline-block h-[0.78em] w-[0.07em] translate-y-[0.06em] bg-current" />
   return (
     <div ref={root} aria-hidden className="fixed inset-0 z-[90]">
+      {/* Two layers of columns: pencil yellow underneath, paper on top. A hair of overlap so no
+          seam shows between columns while they stand still. */}
       <div className="absolute inset-0 flex">
-        {Array.from({ length: STEPS }, (_, i) => (
-          // A hair of overlap so no seam shows between columns while they stand still.
+        {Array.from({ length: COLUMNS }, (_, i) => (
+          <div key={i} className="pre-under -mr-px flex-1 bg-pencil" />
+        ))}
+      </div>
+      <div className="absolute inset-0 flex">
+        {Array.from({ length: COLUMNS }, (_, i) => (
           <div key={i} className="pre-col -mr-px flex-1 bg-paper" />
         ))}
       </div>
-      <div className="pre-content relative flex h-full flex-col justify-end px-5 pb-10 md:px-10">
-        <p className="mb-8 overflow-hidden">
-          <span className="pre-word display block text-[12vw] text-graphite md:text-[7vw]">First Step</span>
-        </p>
-        {/* The left padding is floor: where the square stands before it starts. */}
-        <div className="relative flex items-end gap-1 pl-[9vw] md:pl-[7vw]">
-          {Array.from({ length: STEPS }, (_, i) => (
-            <div key={i} className="pre-block relative flex-1 overflow-hidden bg-graphite" style={{ height: `${(i + 1) * 3.2}vw` }}>
-              <span className="pre-fill absolute inset-0 origin-left scale-x-0 bg-pencil" />
-            </div>
-          ))}
-          {/* The outer span travels; the inner one squashes from its feet. */}
-          <span className="pre-hop invisible absolute bottom-0 left-0 -ml-[1.4vw] size-[2.8vw] min-h-3 min-w-3">
-            <span className="pre-body block size-full origin-bottom bg-pencil" />
-          </span>
+      <div className="pre-content relative flex h-full flex-col justify-end gap-8 px-5 pb-10 text-graphite md:px-10 md:pb-14">
+        {/* The name, laid out exactly like the header logo in App (same padding, size, glyph). */}
+        <div className="absolute top-0 left-0 px-5 py-5 md:px-10">
+          <p className="pre-name flex items-center gap-2 text-xl font-extrabold tracking-tight whitespace-nowrap">
+            <svg viewBox="0 0 20 20" className="pre-glyph size-5 fill-current">
+              <path d="M0 20V10h10V0h10v20z" />
+            </svg>
+            <span>
+              <span className="pre-name-text">First Step</span>
+              {caret}
+            </span>
+          </p>
         </div>
+        <div className="pre-a">
+          <p className="text-base font-semibold md:text-lg">What's the project?</p>
+          <p className="display mt-2 text-[11vw] md:text-[6vw]">
+            <span className="pre-a-text" />
+            {caret}
+          </p>
+        </div>
+        <div className="pre-b">
+          <p className="text-base font-semibold md:text-lg">What could you finish today?</p>
+          <p className="display mt-2 text-[11vw] md:text-[6vw]">
+            {/* The highlighter is the text's own background, so it follows the letters exactly. */}
+            <span
+              className="pre-b-text"
+              style={{ backgroundImage: `linear-gradient(${YELLOW}, ${YELLOW})`, backgroundRepeat: "no-repeat", backgroundPosition: "0 88%", backgroundSize: "0% 0.42em", boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" }}
+            />
+            {caret}
+          </p>
+        </div>
+        {/* One clipped slot per character. Each holds a reel of the characters it shows, last on
+            top, so rolling the reel down brings the next one in from above. */}
+        <p className="pre-clock display flex self-end text-[30vw] leading-none tabular-nums md:text-[19vw]">
+          {REELS.map((reel, p) => (
+            <span key={p} className="block h-[1em] overflow-hidden">
+              <span className="pre-reel block">
+                {[...reel].reverse().map((c, i) => (
+                  <span key={i} className="block h-[1em] whitespace-pre">
+                    {c}
+                  </span>
+                ))}
+              </span>
+            </span>
+          ))}
+        </p>
       </div>
     </div>
   )
