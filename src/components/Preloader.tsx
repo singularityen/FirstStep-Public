@@ -27,11 +27,31 @@ const PIECE: Key[] = [...keys("Find three", 0.75), ...keys(" sources")]
 const TICKS = ["10:00", "9:59", "9:58", "9:57"].map((s) => s.padStart(5, " "))
 const REELS = [0, 1, 2, 3, 4].map((p) => TICKS.map((s) => s[p]).filter((c, i, a) => i === 0 || c !== a[i - 1]))
 
+// The intro plays at most once every 15 hours, across all tabs: new tabs and reloads skip it. A
+// hard reload (Ctrl+Shift+R) bypasses the service worker (public/sw.js), so the page has no
+// controller and the intro plays again. Only a timestamp, kept in this browser; nothing is sent.
+const SEEN = "firststep.intro"
+const AGAIN_AFTER = 15 * 60 * 60 * 1000
+export function introSeen() {
+  try {
+    const recent = Date.now() - Number(localStorage.getItem(SEEN)) < AGAIN_AFTER
+    return recent && (!("serviceWorker" in navigator) || !!navigator.serviceWorker.controller)
+  } catch {
+    return false
+  }
+}
+
 export function Preloader({ onDone }: { onDone: () => void }) {
   const root = useRef<HTMLDivElement>(null)
+  const timeline = useRef<gsap.core.Timeline>(null)
   useGSAP(
     () => {
-      const tl = gsap.timeline({ onComplete: onDone })
+      try {
+        localStorage.setItem(SEEN, String(Date.now()))
+      } catch {
+        // Storage blocked: the intro just plays every time.
+      }
+      const tl = (timeline.current = gsap.timeline({ onComplete: onDone }))
       const type = (target: string, script: Key[]) => {
         const el = root.current!.querySelector<HTMLElement>(target)!
         let text = ""
@@ -99,8 +119,11 @@ export function Preloader({ onDone }: { onDone: () => void }) {
 
       // 5. Off it goes: the words lift away, the paper goes up in columns over a layer of pencil
       // yellow, and the yellow follows a beat behind.
-      tl.call(() => blink.kill(), [], "+=0.4")
-        .to(".pre-content", { yPercent: -10, autoAlpha: 0, duration: 0.35, ease: "power2.in" }, "<")
+      // Skip jumps here, so a skipped intro still leaves the same way.
+      tl.addLabel("exit", "+=0.4")
+        .call(() => blink.kill(), [], "exit")
+        .set(".pre-skip", { pointerEvents: "none" }, "exit")
+        .to([".pre-content", ".pre-skip"], { yPercent: -10, autoAlpha: 0, duration: 0.35, ease: "power2.in" }, "exit")
         .to(".pre-col", { yPercent: -100, duration: 0.7, stagger: 0.07, ease: "power4.inOut" }, "-=0.1")
         .to(".pre-under", { yPercent: -100, duration: 0.7, stagger: 0.07, ease: "power4.inOut" }, "<0.2")
     },
@@ -108,20 +131,28 @@ export function Preloader({ onDone }: { onDone: () => void }) {
   )
   const caret = <span className="pre-caret ml-[0.04em] inline-block h-[0.78em] w-[0.07em] translate-y-[0.06em] bg-current" />
   return (
-    <div ref={root} aria-hidden className="fixed inset-0 z-[90]">
+    <div ref={root} className="fixed inset-0 z-[90]">
       {/* Two layers of columns: pencil yellow underneath, paper on top. A hair of overlap so no
           seam shows between columns while they stand still. */}
-      <div className="absolute inset-0 flex">
+      <div aria-hidden className="absolute inset-0 flex">
         {Array.from({ length: COLUMNS }, (_, i) => (
           <div key={i} className="pre-under -mr-px flex-1 bg-pencil" />
         ))}
       </div>
-      <div className="absolute inset-0 flex">
+      <div aria-hidden className="absolute inset-0 flex">
         {Array.from({ length: COLUMNS }, (_, i) => (
           <div key={i} className="pre-col -mr-px flex-1 bg-paper" />
         ))}
       </div>
-      <div className="pre-content relative flex h-full flex-col justify-end gap-8 px-5 pb-10 text-graphite md:px-10 md:pb-14">
+      {/* Small and in the empty top-right corner, level with the name, so it covers nothing. */}
+      <button
+        type="button"
+        onClick={() => timeline.current?.seek("exit")}
+        className="pre-skip absolute top-0 right-0 z-10 px-5 py-5 text-sm font-semibold text-lead hover:text-graphite focus-visible:text-graphite md:px-10"
+      >
+        Skip
+      </button>
+      <div aria-hidden className="pre-content relative flex h-full flex-col justify-end gap-8 px-5 pb-10 text-graphite md:px-10 md:pb-14">
         {/* The name, laid out exactly like the header logo in App (same padding, size, glyph). */}
         <div className="absolute top-0 left-0 px-5 py-5 md:px-10">
           <p className="pre-name flex items-center gap-2 text-xl font-extrabold tracking-tight whitespace-nowrap">

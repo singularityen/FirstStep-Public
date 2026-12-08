@@ -19,6 +19,7 @@ The app must never write the plan or suggest pieces. It only asks. No AI feature
 - `legacy/workshop/`: the old "Prototype and Test" workshop app. Not compiled, not tested. `docs/figma-context.md` describes that old app.
 
 ## Things to know
+- The intro plays at most once every 15 hours across tabs (`localStorage` key `firststep.intro` holds when it last played); a hard reload replays it because it bypasses the do-nothing service worker in `public/sw.js` (see `introSeen` in `Preloader.tsx`).
 - Data lives only in `localStorage` under `firststep.app.v4`. The app shows an alert when a save fails. Change the key if the state shape changes in a breaking way.
 - Shaders run with `disableTelemetry`. Keep it that way: the footer promises nothing is sent anywhere.
 - The page copy (hero, statement, band, four moves, excuses) is v3's. Only the tool section and the hero form behave like v4.

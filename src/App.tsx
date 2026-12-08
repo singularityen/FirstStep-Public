@@ -10,7 +10,7 @@ import { Focus } from "@/components/Focus"
 import { Hero } from "@/components/Hero"
 import { HowItWorks } from "@/components/HowItWorks"
 import { Marquee } from "@/components/Marquee"
-import { Preloader } from "@/components/Preloader"
+import { Preloader, introSeen } from "@/components/Preloader"
 import { Rail, useWhere } from "@/components/Rail"
 import { Count, Magnetic } from "@/components/spring"
 import { Statement } from "@/components/Statement"
@@ -54,8 +54,8 @@ const MARK = "First Step".split("")
 export default function App() {
   const [state, setState] = useState<State>(() => load(storage()))
   const [saved, setSaved] = useState(true)
-  // No intro when motion is reduced, or when a timer is already running.
-  const [ready, setReady] = useState(() => !motionOk() || !!state.timer)
+  // No intro when motion is reduced, when a timer is already running, or when it already played.
+  const [ready, setReady] = useState(() => !motionOk() || !!state.timer || introSeen())
   // The check-in on screen: one the student opened, or else the oldest past day still unanswered.
   // A running clock comes first.
   const [asking, setAsking] = useState<string | null>(null)

@@ -81,7 +81,7 @@ export function Workbench({ state, set, ask }: Bench & { ask: (date: string) => 
             <Step step={1} label="Map your days" />
             <Step step={2} label="Plan" />
             <Step step={3} label="Test" />
-            <Step step={4} label="Turned in" />
+            <Step step={4} label="Finished" />
           </Stepper>
           <div className="mt-10 grow">
             {current !== "setup" && current !== "done" && <Named state={state} />}
@@ -494,7 +494,7 @@ function Test({ state, set, ask }: Bench & { ask: (date: string) => void }) {
 }
 
 function TurnIn({ set }: Pick<Bench, "set">) {
-  return <Button label="I turned it in" variant="secondary" size="lg" onClick={() => set((s) => turnIn(s, Date.now()))} data-cursor="Done" />
+  return <Button label="I finished it" variant="secondary" size="lg" onClick={() => set((s) => turnIn(s, Date.now()))} data-cursor="Done" />
 }
 
 function Done({ state, set }: Bench) {
@@ -503,13 +503,13 @@ function Done({ state, set }: Bench) {
   const { done } = progress(state)
   return (
     <div>
-      <h3 className="display text-6xl md:text-7xl">{onTime ? "Turned in on time." : "Turned in."}</h3>
+      <h3 className="display text-6xl md:text-7xl">{onTime ? "Finished on time." : "Finished."}</h3>
       <p className="mt-6 max-w-xl text-xl text-pretty">
         You found your distracting days, planned {done} {done === 1 ? "piece" : "pieces"} on the safe ones, worked out what could go wrong before it did
         {fixes ? ` and fixed the plan when ${fixes === 1 ? "one day" : `${fixes} days`} went wrong` : ""}. You made the plan and you did the work.
       </p>
       <div className="mt-8 flex flex-wrap gap-3">
-        <Button label="Not turned in yet" variant="secondary" size="lg" onClick={() => set((s) => ({ ...s, turnedIn: "" }))} />
+        <Button label="Not finished yet" variant="secondary" size="lg" onClick={() => set((s) => ({ ...s, turnedIn: "" }))} />
         <ResetButton set={set} label="Start another project" />
       </div>
     </div>
