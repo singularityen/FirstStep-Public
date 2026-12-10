@@ -16,6 +16,8 @@ export type Day = {
   response: string // what they would do if it does
   result: "done" | "missed" | null // the check-in answer
   blocker: string // what got in the way, when missed
+  again: string // after stopping on the clock: picturing the next try, what pulls them away again
+  againDo: string // and what they will do about it
   paused: string // why the student can't do this piece yet, "" when it isn't paused
 }
 
@@ -56,7 +58,7 @@ export function workDays(due: string, now: number): string[] {
   return Array.from({ length: Math.max(n, 1) }, (_, i) => fmt(new Date(today.getFullYear(), today.getMonth(), today.getDate() + i)))
 }
 
-const blank = (date: string): Day => ({ date, going: "", distraction: "", safe: null, piece: "", risk: "", response: "", result: null, blocker: "", paused: "" })
+const blank = (date: string): Day => ({ date, going: "", distraction: "", safe: null, piece: "", risk: "", response: "", result: null, blocker: "", again: "", againDo: "", paused: "" })
 
 export function begin(s: State, project: string, due: string, now: number): State {
   const p = project.trim()
@@ -118,6 +120,15 @@ export function checkIn(s: State, date: string, done: boolean, blocker = ""): St
   if (!done && !blocker.trim()) return s
   const days = s.days.map((d) => (d.date === date ? { ...d, result: done ? ("done" as const) : ("missed" as const), blocker: done ? "" : blocker.trim() } : d))
   return { ...s, days, planned: done ? s.planned : false, timer: s.timer?.date === date ? null : s.timer }
+}
+
+// Stopping on the clock after a distraction: the day is a miss, and the student runs a
+// pre-mortem on that piece before going to fix the plan.
+export function stopDistracted(s: State, date: string, pulled: string, again: string, againDo: string): State {
+  if (!again.trim() || !againDo.trim()) return s
+  const missed = checkIn(s, date, false, pulled)
+  if (missed === s) return s
+  return { ...missed, days: missed.days.map((d) => (d.date === date ? { ...d, again: again.trim(), againDo: againDo.trim() } : d)) }
 }
 
 export const turnIn = (s: State, now: number): State => ({ ...s, turnedIn: isoDay(now), timer: null })
@@ -209,6 +220,8 @@ export function load(storage: StorageLike | undefined): State {
           response: str(d.response),
           result: d.result === "done" || d.result === "missed" ? d.result : null,
           blocker: str(d.blocker),
+          again: str(d.again),
+          againDo: str(d.againDo),
           paused: str(d.paused),
         }),
       )

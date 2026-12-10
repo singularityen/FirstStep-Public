@@ -3,7 +3,7 @@ import { motion } from "motion/react"
 import { useLenis } from "lenis/react"
 import { Button } from "@astryxdesign/core/Button"
 import { World } from "@/components/World"
-import { burst, gsap, motionOk, useGSAP, MOTION_OK } from "@/lib/gsap"
+import { gsap, motionOk, SplitText, useGSAP, MOTION_OK } from "@/lib/gsap"
 import { cn } from "@/lib/utils"
 
 const EXCUSES = [
@@ -47,41 +47,34 @@ export function Excuses() {
     { scope: root },
   )
 
-  // When the last one is struck, "So start." drops from above, slams into the middle of the list,
-  // and the excuses splash away from the impact. "Bring them back" plays it backwards first.
-  const slam = useRef<gsap.core.Timeline | null>(null)
+  // When the last one is struck, the page clears and "So start." rises into the middle, in the
+  // site's own heading motion: everything climbs out of a mask in four hard steps, like stairs.
+  // The struck excuses lift out of their lines one after another, then the two words climb into
+  // place, a bar draws under them left to right like a cross-out, then the buttons rise in.
+  // "Bring them back" runs it backwards, then resets the list.
+  const finish = useRef<gsap.core.Timeline | null>(null)
   useGSAP(
     () => {
       if (left) return
-      const box = root.current!.querySelector(".ex-list")!.getBoundingClientRect()
-      const cx = box.left + box.width / 2
-      const cy = box.top + box.height / 2
-      const tl = (slam.current = gsap.timeline({ delay: 0.3 }))
-      tl.set(".ex-slam", { transformOrigin: "50% 100%" })
-        .fromTo(".ex-start", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.01 })
-        .fromTo(".ex-slam", { y: -window.innerHeight * 0.7, scale: 1.4 }, { y: 0, scale: 1, duration: 0.42, ease: "power4.in" }, "<")
-        .addLabel("hit")
-        .call(() => !tl.reversed() && burst(root.current!.querySelector(".ex-start")!), [], "hit")
-        .fromTo(".ex-slam", { scaleX: 1.12, scaleY: 0.8 }, { scaleX: 1, scaleY: 1, duration: 0.5, ease: "power3.out", immediateRender: false }, "hit")
-        .fromTo(root.current, { y: 14 }, { y: 0, duration: 0.45, ease: "power3.out", immediateRender: false, clearProps: "transform" }, "hit")
-      // Each excuse flies straight away from the impact, the nearest ones first.
-      for (const row of gsap.utils.toArray<HTMLElement>(".ex-row")) {
-        const r = row.getBoundingClientRect()
-        const dx = r.left + r.width / 2 - cx
-        const dy = r.top + r.height / 2 - cy
-        const d = Math.hypot(dx, dy) || 1
-        tl.to(row, { x: (dx / d) * window.innerWidth * 0.45, y: (dy / d) * window.innerHeight * 0.4, rotation: gsap.utils.random(-14, 14), autoAlpha: 0, duration: 0.7, ease: "power3.out" }, `hit+=${Math.min(d / 4000, 0.12)}`)
-      }
-      tl.fromTo(".ex-go", { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.4, ease: "power3.out" }, "hit+=0.35")
+      const split = SplitText.create(".ex-slam", { type: "words", mask: "words", wordsClass: "ex-word" })
+      const rows = gsap.utils.toArray<HTMLElement>(".ex-row > button")
+      const tl = (finish.current = gsap.timeline({ delay: 0.4 }))
+      tl.to(rows, { yPercent: -100, duration: 0.6, ease: "steps(4)", stagger: 0.05 })
+        .set(rows, { autoAlpha: 0 })
+        .set(".ex-start", { autoAlpha: 1 }, "-=0.2")
+        .from(split.words, { yPercent: 100, duration: 0.6, ease: "steps(4)", stagger: 0.07 }, "<")
+        .to(".ex-line", { scaleX: 1, duration: 0.7, ease: "none" })
+        .from(".ex-go > *", { yPercent: 130, duration: 0.6, ease: "steps(4)", stagger: 0.07 }, "-=0.3")
       if (!motionOk()) tl.progress(1)
+      return () => split.revert()
     },
     { scope: root, dependencies: [left === 0], revertOnUpdate: true },
   )
   const bringBack = () => {
-    const tl = slam.current
+    const tl = finish.current
     if (!tl || !motionOk()) return setStruck(new Set())
     tl.eventCallback("onReverseComplete", () => setStruck(new Set()))
-    tl.timeScale(2).reverse()
+    tl.timeScale(1.5).reverse()
   }
 
   return (
@@ -116,7 +109,7 @@ export function Excuses() {
           {EXCUSES.map((e, i) => {
             const on = struck.has(i)
             return (
-              <li key={e.text} className="ex-row">
+              <li key={e.text} className="ex-row overflow-hidden">
                 <button
                   type="button"
                   aria-pressed={on}
@@ -153,12 +146,22 @@ export function Excuses() {
           })}
         </ul>
 
-        {/* Hidden until every excuse is struck; then it lands in the middle of where they were. */}
-        <div className="ex-start invisible absolute inset-0 flex flex-col items-center justify-center gap-8 text-center">
-          <p className="ex-slam display text-[clamp(4rem,1rem+10vw,12rem)] leading-none">So start.</p>
-          <div className="ex-go flex flex-wrap items-center justify-center gap-6">
-            <Button label="Go to my project" variant="primary" size="lg" onClick={() => lenis?.scrollTo("#bench", { offset: -40 })} data-cursor="Go" />
-            <Button label="Bring them back" variant="ghost" size="lg" onClick={bringBack} />
+        {/* Hidden until every excuse is struck; then it rises into the middle of where they were.
+            The buttons sit in their own mask, padded so focus rings aren't clipped. */}
+        <div className="ex-start invisible absolute inset-0 z-10 flex flex-col items-center justify-center gap-10 text-center">
+          {/* The underline is a cross-out moved below the words: one bar drawn left to right. */}
+          <div className="relative pb-[0.14em] text-[clamp(4.5rem,1rem+13vw,16rem)]">
+            <p className="ex-slam display text-[clamp(4.5rem,1rem+13vw,16rem)] leading-[0.9]">So start.</p>
+            <span aria-hidden className="ex-line absolute top-full -right-[0.03em] -left-[0.03em] mt-[0.08em] h-[0.06em] origin-left bg-graphite" style={{ transform: "scaleX(0)" }} />
+          </div>
+          <div className="ex-go flex flex-wrap items-center justify-center gap-6 overflow-hidden p-1">
+            {/* GSAP moves these spans, not the Buttons: Button has a CSS transition on transform. */}
+            <span className="block">
+              <Button label="Go to my project" variant="primary" size="lg" onClick={() => lenis?.scrollTo("#bench", { offset: -40 })} data-cursor="Go" />
+            </span>
+            <span className="block">
+              <Button label="Bring them back" variant="ghost" size="lg" onClick={bringBack} />
+            </span>
           </div>
         </div>
       </div>

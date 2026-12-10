@@ -8,19 +8,23 @@ import { Theme } from "@astryxdesign/core/theme"
 import { World } from "@/components/World"
 import { pencilTheme } from "@/lib/theme"
 import { cn } from "@/lib/utils"
-import { addMinutes, checkIn, clock, finishPiece, pause, remainingMs, shrinkPiece, stopTimer, type State, type Timer } from "@/lib/state"
+import { addMinutes, clock, finishPiece, pause, remainingMs, shrinkPiece, stopDistracted, stopTimer, type State, type Timer } from "@/lib/state"
 import { PauseForm, type Bench } from "@/components/Workbench"
 
 // Full-screen timer. The end time is stored, so a reload or a sleeping tab
 // cannot lose or stretch the countdown.
 export function Focus({ state, timer, set }: Bench & { state: State; timer: Timer }) {
-  const piece = state.days.find((d) => d.date === timer.date)?.piece
+  const day = state.days.find((d) => d.date === timer.date)
+  const piece = day?.piece
   const [now, setNow] = useState(Date.now)
   const [stuck, setStuck] = useState(false) // the student said "not yet"
   const [smaller, setSmaller] = useState("")
   // Off the main path: the student got distracted, or the piece can't be done yet.
-  const [aside, setAside] = useState<"distracted" | "pause" | null>(null)
+  // "again" is the pre-mortem on this piece after stopping for a distraction.
+  const [aside, setAside] = useState<"distracted" | "again" | "pause" | null>(null)
   const [pulled, setPulled] = useState("") // what pulled them away
+  const [again, setAgain] = useState("") // picturing the next try: what pulls them away
+  const [againDo, setAgainDo] = useState("") // and what they will do about it
   const left = remainingMs(timer, now)
   const total = timer.minutes * 60_000
   const up = left === 0
@@ -107,9 +111,31 @@ export function Focus({ state, timer, set }: Bench & { state: State; timer: Time
               <div className="flex flex-wrap gap-3">
                 <Button label="Back to it" variant="primary" size="lg" onClick={() => (setAside(null), setPulled(""))} data-cursor="Done" />
                 <Button label="Pause this step" variant="secondary" size="lg" isDisabled={!pulled.trim()} onClick={() => set((s) => pause(s, timer.date, pulled))} />
-                <Button label="Stop for today" variant="ghost" size="lg" isDisabled={!pulled.trim()} onClick={() => set((s) => checkIn(s, timer.date, false, pulled))} />
+                <Button label="Stop for today" variant="ghost" size="lg" isDisabled={!pulled.trim()} onClick={() => setAside("again")} />
               </div>
-              <p className="text-steel">Stopping for today counts as a miss, and you go back to fix your plan.</p>
+              <p className="text-steel">Stopping for today counts as a miss. You picture the next try first, then fix your plan.</p>
+            </div>
+          )}
+
+          {aside === "again" && (
+            <div className="grid max-w-xl gap-4">
+              <p className="display text-3xl md:text-4xl">Picture your next try at this. It gets pulled away again.</p>
+              <p className="text-steel">
+                This time it was: {pulled.trim()}
+                {day?.risk && (
+                  <span className="block">
+                    You'd planned for: {day.risk}
+                  </span>
+                )}
+              </p>
+              <div className="grid gap-4 bg-slate p-5">
+                <TextInput label="What would pull you away?" value={again} onChange={setAgain} placeholder="In your words" size="lg" hasAutoFocus isRequired />
+                <TextInput label="What will you do so it doesn't?" value={againDo} onChange={setAgainDo} placeholder="Your move" size="lg" isRequired />
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <Button label="Stop and fix my plan" variant="primary" size="lg" isDisabled={!again.trim() || !againDo.trim()} onClick={() => set((s) => stopDistracted(s, timer.date, pulled, again, againDo))} data-cursor="Done" />
+                <Button label="Back" variant="ghost" size="lg" onClick={() => setAside("distracted")} />
+              </div>
             </div>
           )}
 
@@ -128,6 +154,7 @@ export function Focus({ state, timer, set }: Bench & { state: State; timer: Time
               <div className="flex flex-wrap gap-3">
                 <Button label="Yes, done" variant="primary" size="lg" onClick={() => set(finishPiece)} data-cursor="Done" />
                 <Button label="Not yet" variant="secondary" size="lg" onClick={() => setStuck(true)} />
+                <Button label="I got distracted" variant="secondary" size="lg" onClick={() => setAside("distracted")} />
               </div>
             </div>
           )}

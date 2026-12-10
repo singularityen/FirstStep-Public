@@ -109,6 +109,12 @@
   overflow: visible !important;
 }
 
+/* "So start." word masks: room on the right for glyphs that tight tracking pushes past the box. */
+.ex-word-mask {
+  padding-right: 0.08em;
+  margin-right: -0.08em;
+}
+
 /* The custom cursor replaces the native one only while it is running (see Cursor.tsx). */
 html.custom-cursor,
 html.custom-cursor * {
@@ -145,5 +151,14 @@ html.custom-cursor :popover-open :is(input, textarea) {
   /* The Astryx theme paints headings and paragraphs its own text color; ours inherit. */
   h1, h2, h3, h4, h5, h6, p, small {
     color: inherit;
+  }
+}
+/* Typing caret in the Four moves panels. */
+.caret {
+  animation: caret-blink 1s steps(1) infinite;
+}
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
   }
 }

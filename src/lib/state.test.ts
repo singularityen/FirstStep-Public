@@ -25,6 +25,7 @@ import {
   shrinkPiece,
   startTimer,
   stopTimer,
+  stopDistracted,
   openPieces,
   pause,
   resume,
@@ -193,4 +194,19 @@ test("a piece can be paused with a reason, skipped for another, and resumed", ()
   const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) }
   save(storage, pause(s, d0, "Library closed"))
   assert.equal(load(storage).days[0].paused, "Library closed")
+})
+
+test("stopping after a distraction is a miss with a pre-mortem on that piece", () => {
+  const d0 = isoDay(NOW)
+  let s = setDay(started(), d0, { safe: true, piece: "Interview Gran", risk: "r", response: "x" })
+  s = startTimer({ ...s, mapped: true, planned: true }, d0, 10, NOW)
+  assert.equal(stopDistracted(s, d0, "My phone", " ", "x"), s) // needs both answers
+  assert.equal(stopDistracted(s, d0, " ", "a", "b"), s) // and what pulled them away
+  s = stopDistracted(s, d0, "My phone", " Group chat ", " Phone in the kitchen ")
+  assert.deepEqual([s.days[0].result, s.days[0].blocker, s.days[0].again, s.days[0].againDo], ["missed", "My phone", "Group chat", "Phone in the kitchen"])
+  assert.equal(s.timer, null)
+  assert.equal(step(s), "plan")
+  const mem = new Map<string, string>()
+  save({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v) }, s)
+  assert.equal(load({ getItem: (k) => mem.get(k) ?? null, setItem: () => {} }).days[0].againDo, "Phone in the kitchen")
 })

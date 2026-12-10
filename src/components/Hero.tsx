@@ -63,10 +63,7 @@ export function Hero({ ready, state, set }: Bench & { ready: boolean }) {
       <div className="pointer-events-none relative z-10 px-5 *:pointer-events-auto md:px-10 overflow-visible">
         <h1 className="hero-h display max-w-[11ch] text-[clamp(2.6rem,0.6rem+6.4vw,7.75rem)] text-balance text-graphite overflow-visible">Start before you feel ready.</h1>
         <p className="hero-in mt-8 max-w-[34ch] text-lg leading-snug md:max-w-[30vw] md:text-xl">
-          First Step is a free planner for the big project you keep putting off, whether it is for school, work or yourself. Tell it the project and the due date, mark the days you can actually work, and write one small piece for each of those days, in your own words.
-          <span className="mt-4 block">
-            It never writes the plan for you. It asks what could get in the way and what you will do then, checks in on each day, and a ten-minute timer gets today's piece started. No account, and your plan stays in this browser.
-          </span>
+          First Step is a free planner for the big project you keep putting off. Mark the days you can work, write one small piece for each, and a ten-minute timer gets today's started.
         </p>
       </div>
 

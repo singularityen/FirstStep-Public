@@ -298,6 +298,11 @@ function Plan({ state, set }: Bench) {
                 <span className="font-bold">{dayLabel(d.date)}:</span> {d.piece} didn't happen.
                 {d.risk && <span className="block text-steel">You expected: {d.risk}</span>}
                 <span className="block text-steel">What got in the way: {d.blocker}</span>
+                {d.again && (
+                  <span className="block text-steel">
+                    Next time it could be: {d.again}. So you'll: {d.againDo}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
