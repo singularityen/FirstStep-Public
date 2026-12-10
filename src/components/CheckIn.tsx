@@ -62,7 +62,7 @@ export function CheckIn({ state, date, set, close }: Bench & { state: State; dat
           <div className="flex items-start justify-between gap-6">
             <p className="text-xl font-semibold">
               {state.project}
-              <span className="block text-steel">{when} was a safe day you picked.</span>
+              <span className="block text-steel">{when} was a day you marked available.</span>
             </p>
             <Avatar style="buddies" name="First Step" size={64} label="First Step buddy" />
           </div>

@@ -68,7 +68,7 @@ export function Workbench({ state, set, ask }: Bench & { ask: (date: string) => 
       <World kind="ruled" />
       <div className="grid gap-6 md:grid-cols-12 md:items-end">
         <h2 className="rise display text-[clamp(2.5rem,1rem+4.4vw,5.5rem)] md:col-span-7">Your project, day by day.</h2>
-        <p className="bench-in text-lg leading-relaxed md:col-span-4 md:col-start-9 md:text-xl">Every day before it's due is a step. You mark the safe ones and plan your own work on them. It all stays in this browser.</p>
+        <p className="bench-in text-lg leading-relaxed md:col-span-4 md:col-start-9 md:text-xl">Every day before it's due is a step. You mark the days you're available and plan your own work on them. It all stays in this browser.</p>
       </div>
 
       <div className="mt-14 grid gap-10 md:mt-20 lg:grid-cols-2 lg:gap-16">
@@ -102,7 +102,7 @@ export function Workbench({ state, set, ask }: Bench & { ask: (date: string) => 
   )
 }
 
-// One step per day toward the due date. Distracting days sit dark, safe days light,
+// One step per day toward the due date. Busy days sit dark, available days light,
 // done days yellow, and the yellow square stands on the latest one done.
 function dayLook(d: Day | undefined) {
   if (!d || d.safe === null) return "bg-slate"
@@ -162,7 +162,7 @@ function Climb({ state }: { state: State }) {
         </div>
       </div>
       <figcaption aria-live="polite" className="mt-4 min-h-14 text-lg font-semibold">
-        {shown ? dayLine(shown) : total ? `${done} of ${total} safe days done.` : days.length ? `${days.length} ${days.length === 1 ? "day" : "days"} to look at. Which ones are safe?` : "No days yet. Name your project and its due date."}
+        {shown ? dayLine(shown) : total ? `${done} of ${total} available days done.` : days.length ? `${days.length} ${days.length === 1 ? "day" : "days"} to look at. When are you available?` : "No days yet. Name your project and its due date."}
       </figcaption>
     </figure>
   )
@@ -235,14 +235,14 @@ function Days({ state, set }: Bench) {
 
   return (
     <div>
-      <h3 className="display text-4xl md:text-5xl">Which days are safe to work?</h3>
-      <p className="mt-3 text-lg">On the others, say what will pull you away. Any day you leave counts as not safe.</p>
+      <h3 className="display text-4xl md:text-5xl">Which days are you available?</h3>
+      <p className="mt-3 text-lg">On the busy ones, say what's taking the time. Any day you leave counts as busy.</p>
       <ul className="mt-8 grid gap-1">
         {days.map((d) => (
           <li key={d.date} className="grid gap-3 bg-chalk p-4 sm:grid-cols-[8rem_1fr] sm:items-center">
             <span className="font-bold">{dayLabel(d.date)}</span>
             <div className="grid gap-2">
-              <div role="radiogroup" aria-label={`Is ${dayLabel(d.date)} safe to work?`} className="grid grid-cols-2 gap-1">
+              <div role="radiogroup" aria-label={`Are you available ${dayLabel(d.date)}?`} className="grid grid-cols-2 gap-1">
                 {([true, false] as const).map((safe) => (
                   <button
                     key={String(safe)}
@@ -250,18 +250,18 @@ function Days({ state, set }: Bench) {
                     role="radio"
                     aria-checked={d.safe === safe}
                     onClick={() => set((s) => setDay(s, d.date, { safe }))}
-                    data-cursor={safe ? "Safe" : "Not safe"}
+                    data-cursor={safe ? "Available" : "Busy"}
                     className={cn(
                       "step-tip p-3 text-left font-bold transition-[background-color,translate] duration-200 outline-none hover:-translate-y-0.5 focus-visible:ring-4 focus-visible:ring-graphite focus-visible:ring-inset",
                       d.safe === safe ? (safe ? "bg-pencil" : "bg-graphite text-paper") : "bg-paper hover:bg-steel",
                     )}
                   >
-                    {safe ? "Safe" : "Not safe"}
+                    {safe ? "Available" : "Busy"}
                   </button>
                 ))}
               </div>
               {d.safe === false && (
-                <TextInput label={`What will pull you away, ${dayLabel(d.date)}?`} isLabelHidden value={d.distraction} onChange={(v) => set((s) => setDay(s, d.date, { distraction: v }))} placeholder="What will pull you away?" />
+                <TextInput label={`What's keeping you busy, ${dayLabel(d.date)}?`} isLabelHidden value={d.distraction} onChange={(v) => set((s) => setDay(s, d.date, { distraction: v }))} placeholder="What's keeping you busy?" />
               )}
             </div>
           </li>
@@ -271,7 +271,7 @@ function Days({ state, set }: Bench) {
       <div className="mt-8 flex flex-wrap gap-3">
         <Button label="These are my days" variant="primary" size="lg" isDisabled={!canMap(state, today)} onClick={() => set((s) => mapDays(s, today))} data-cursor="Go" />
       </div>
-      {!canMap(state, today) && days.length > 0 && <p className="mt-3">Mark at least one safe day.</p>}
+      {!canMap(state, today) && days.length > 0 && <p className="mt-3">Mark at least one day you're available.</p>}
     </div>
   )
 }
@@ -306,13 +306,13 @@ function Plan({ state, set }: Bench) {
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-steel">Move it to another safe day, make a piece smaller, change which days are safe, or plan for this obstacle next time.</p>
+          <p className="mt-3 text-steel">Move it to another available day, make a piece smaller, change which days you're available, or plan for this obstacle next time.</p>
         </div>
       )}
       <AnimatePresence mode="wait">
         <motion.div key={pass} {...swap}>
           <p className="font-semibold text-lead">Question {pass + 1} of 2</p>
-          <h3 className="display mt-2 text-4xl md:text-5xl">{last ? `Picture ${dayLabel(state.due)}. It isn't done.` : "What could you finish on each safe day?"}</h3>
+          <h3 className="display mt-2 text-4xl md:text-5xl">{last ? `Picture ${dayLabel(state.due)}. It isn't done.` : "What could you finish on each day you're available?"}</h3>
           <p className="mt-3 text-lg">
             {last ? "Work out why while there's still time to fix it." : "One piece per day, in your words, and what could go wrong with it. Leave a day blank to keep it free."}
           </p>
@@ -338,7 +338,7 @@ function Plan({ state, set }: Bench) {
               ))}
             </ul>
           )}
-          {pass === 0 && !safe.length && <p className="mt-6 text-lg font-semibold">No safe days left. Change your days, or turn in what you have.</p>}
+          {pass === 0 && !safe.length && <p className="mt-6 text-lg font-semibold">No available days left. Change your days, or turn in what you have.</p>}
 
           {last && (
             <div className="mt-8 grid gap-5 bg-chalk p-5">
@@ -407,7 +407,7 @@ function Test({ state, set, ask }: Bench & { ask: (date: string) => void }) {
     <div>
       <h3 className="display text-5xl md:text-6xl">{done ? "Holding up. Keep going." : "Now test it."}</h3>
       <p className="mt-3 text-lg">
-        On each safe day, come back and say whether you got your piece done. {done} of {total} so far{paused ? `, ${paused} paused` : ""}.
+        On each available day, come back and say whether you got your piece done. {done} of {total} so far{paused ? `, ${paused} paused` : ""}.
       </p>
       <ul className="mt-8 grid gap-1">
         {plan.map((d) => {
@@ -510,7 +510,7 @@ function Done({ state, set }: Bench) {
     <div>
       <h3 className="display text-6xl md:text-7xl">{onTime ? "Finished on time." : "Finished."}</h3>
       <p className="mt-6 max-w-xl text-xl text-pretty">
-        You found your distracting days, planned {done} {done === 1 ? "piece" : "pieces"} on the safe ones, worked out what could go wrong before it did
+        You found your busy days, planned {done} {done === 1 ? "piece" : "pieces"} on the ones you were available, worked out what could go wrong before it did
         {fixes ? ` and fixed the plan when ${fixes === 1 ? "one day" : `${fixes} days`} went wrong` : ""}. You made the plan and you did the work.
       </p>
       <div className="mt-8 flex flex-wrap gap-3">

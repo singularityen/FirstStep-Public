@@ -49,7 +49,7 @@ function Answer({ q, a, live, mark }: { q: string; a: string; live: boolean; mar
   )
 }
 
-// The site's staircase, one step per day of the week, yellow where the day is safe. Wednesday,
+// The site's staircase, one step per day of the week, yellow where you're available. Wednesday,
 // the day being written, is outlined.
 const WEEK = ["M", "T", "W", "T", "F", "S", "S"]
 const SAFE = [true, false, true, true, false, true, false]
@@ -146,14 +146,14 @@ const MOVES = [
   { title: "Name it", body: "Type the project and the day it is due. That is the whole setup, and the countdown starts from it.", pic: "/pics/school-desk-kolomna-local-museum.jpg", alt: "An old wooden school desk with a bench", look: "bg-graphite text-paper", demo: (live: boolean) => <Answer q="What's the project?" a="History essay" live={live} /> },
   {
     title: "Break it down",
-    body: "Mark which days are safe and what pulls you away on the rest. Then write one piece for each safe day, in your own words.",
+    body: "Mark the days you're available and what keeps you busy on the rest. Then write one piece for each available day, in your own words.",
     pic: "/pics/staircase-of-the-bgk-building-26620981474.jpg",
     alt: "A white modernist staircase seen from below",
     look: "bg-slate text-paper",
     demo: (live: boolean) => (
       <>
         <Week live={live} />
-        <Answer q="Wednesday is safe. What's the piece?" a="Outline the argument" live={live} />
+        <Answer q="You're available Wednesday. What's the piece?" a="Outline the argument" live={live} />
       </>
     ),
   },
