@@ -169,7 +169,7 @@ function Climb({ state }: { state: State }) {
 }
 
 const ASKS = [
-  { key: "project", q: "What's the project?", hint: "History essay, science fair, portfolio" },
+  { key: "project", q: "What's the project?", hint: "Essay, portfolio, product launch" },
   { key: "due", q: "When is it due?", hint: "" },
 ] as const
 
