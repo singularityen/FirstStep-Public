@@ -31,7 +31,7 @@ function stack(kind: WorldKind, power: number): ReactNode {
         <>
           <SolidColor color="#1d1d20" />
           <Pixelate scale={36} gap={0.18}>
-            <Circle center={follow} radius={0.42} softness={1} color="#5b5b64" />
+            <Circle center={follow} radius={0.42} softness={1} color="#ececec" />
           </Pixelate>
         </>
       )
