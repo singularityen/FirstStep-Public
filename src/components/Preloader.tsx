@@ -7,7 +7,7 @@ const STEEL = "#c9c9cd"
 
 // The name first, then what a student actually does with the tool. They name the project (and fix
 // a typo, like anyone), sit on the next question a moment too long, write the one piece they can do
-// today and mark it, and the ten-minute clock starts: 10:00, then 9:59. That tick is the point.
+// today and mark it. That marked piece is the point, so it holds a beat before the page opens.
 // Changes are hard cuts, the way a real screen changes, not fades. Then the paper lifts away in
 // columns like a staircase. Only runs when motion is allowed (App skips it otherwise).
 
@@ -21,11 +21,6 @@ function keys(text: string, first = 0): Key[] {
 
 const PROJECT: Key[] = [...keys("History esa", 0.3), { key: "y", wait: 0.05 }, { key: "<", wait: 0.32 }, { key: "<", wait: 0.06 }, ...keys("say").map((k, i) => ({ ...k, wait: i ? k.wait : 0.1 }))]
 const PIECE: Key[] = [...keys("Find three", 0.75), ...keys(" sources")]
-
-// The clock's readings, right-aligned to five characters, and for each character position the
-// run of characters it shows in turn.
-const TICKS = ["10:00", "9:59", "9:58", "9:57"].map((s) => s.padStart(5, " "))
-const REELS = [0, 1, 2, 3, 4].map((p) => TICKS.map((s) => s[p]).filter((c, i, a) => i === 0 || c !== a[i - 1]))
 
 // The intro plays at most once every 15 hours, across all tabs: new tabs and reloads skip it. A
 // hard reload (Ctrl+Shift+R) bypasses the service worker (public/sw.js), so the page has no
@@ -65,7 +60,7 @@ export function Preloader({ onDone }: { onDone: () => void }) {
       // The caret blinks in hard on/off steps, like a real one.
       const blink = gsap.to(".pre-caret", { autoAlpha: 0, duration: 0.53, ease: "steps(1)", repeat: -1, yoyo: true })
       // Out of the layout until they appear.
-      gsap.set([".pre-a", ".pre-b", ".pre-clock"], { display: "none" })
+      gsap.set([".pre-a", ".pre-b"], { display: "none" })
 
       // 0. The name. It sits where the site's header logo sits, at the logo's size. Measured there
       // with its full text, it starts out moved to the middle of the screen and scaled up, the
@@ -96,31 +91,12 @@ export function Preloader({ onDone }: { onDone: () => void }) {
 
       // 3. The piece gets marked with a highlighter: this is the one.
       tl.set(".pre-b .pre-caret", { display: "none" }, "+=0.25")
-        .to(".pre-b-text", { backgroundSize: "100% 0.42em", duration: 0.4, ease: "power1.inOut" })
+        .to(".pre-b-text", { backgroundSize: "100% 0.42em", duration: 0.55, ease: "power1.inOut" })
 
-      // 4. The clock. It holds at 10:00 for a breath, then counts down in real seconds. Only the
-      // digits that change move, all together: each one's reel rolls down, the new digit coming in
-      // from above. The leading 1 of 10 rolls away and its slot closes in the same time.
-      const reels = gsap.utils.toArray<HTMLElement>(".pre-reel")
-      const shown = REELS.map(() => 0)
-      reels.forEach((r, p) => gsap.set(r, { yPercent: (-100 * (REELS[p].length - 1)) / REELS[p].length }))
-      tl.set(".pre-clock", { display: "flex" }, "+=0.3")
-        .from(".pre-clock", { yPercent: 30, autoAlpha: 0, duration: 0.5, ease: "power3.out" }, "<")
-        .addLabel("run", "+=0.9")
-      for (let t = 1; t < TICKS.length; t++) {
-        for (let p = 0; p < 5; p++) {
-          if (TICKS[t][p] === TICKS[t - 1][p]) continue
-          const n = REELS[p].length
-          const at = `run+=${t - 1}`
-          tl.to(reels[p], { yPercent: (-100 * (n - 1 - ++shown[p])) / n, duration: 0.55, ease: "power3.inOut" }, at)
-          if (TICKS[t][p] === " ") tl.to(reels[p].parentElement, { width: 0, duration: 0.55, ease: "power3.inOut" }, at)
-        }
-      }
-
-      // 5. Off it goes: the words lift away, the paper goes up in columns over a layer of pencil
+      // 4. Off it goes: the words lift away, the paper goes up in columns over a layer of pencil
       // yellow, and the yellow follows a beat behind.
       // Skip jumps here, so a skipped intro still leaves the same way.
-      tl.addLabel("exit", "+=0.4")
+      tl.addLabel("exit", "+=0.9")
         .call(() => blink.kill(), [], "exit")
         .set(".pre-skip", { pointerEvents: "none" }, "exit")
         .to([".pre-content", ".pre-skip"], { yPercent: -10, autoAlpha: 0, duration: 0.35, ease: "power2.in" }, "exit")
@@ -167,14 +143,14 @@ export function Preloader({ onDone }: { onDone: () => void }) {
         </div>
         <div className="pre-a">
           <p className="text-base font-semibold md:text-lg">What's the project?</p>
-          <p className="display mt-2 text-[11vw] md:text-[6vw]">
+          <p className="display mt-2 text-[12vw] md:text-[7.5vw]">
             <span className="pre-a-text" />
             {caret}
           </p>
         </div>
         <div className="pre-b">
           <p className="text-base font-semibold md:text-lg">What could you finish today?</p>
-          <p className="display mt-2 text-[11vw] md:text-[6vw]">
+          <p className="display mt-2 text-[12vw] md:text-[7.5vw]">
             {/* The highlighter is the text's own background, so it follows the letters exactly. */}
             <span
               className="pre-b-text"
@@ -183,21 +159,6 @@ export function Preloader({ onDone }: { onDone: () => void }) {
             {caret}
           </p>
         </div>
-        {/* One clipped slot per character. Each holds a reel of the characters it shows, last on
-            top, so rolling the reel down brings the next one in from above. */}
-        <p className="pre-clock display flex self-end text-[30vw] leading-none tabular-nums md:text-[19vw]">
-          {REELS.map((reel, p) => (
-            <span key={p} className="block h-[1em] overflow-hidden">
-              <span className="pre-reel block">
-                {[...reel].reverse().map((c, i) => (
-                  <span key={i} className="block h-[1em] whitespace-pre">
-                    {c}
-                  </span>
-                ))}
-              </span>
-            </span>
-          ))}
-        </p>
       </div>
     </div>
   )
