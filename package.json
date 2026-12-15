@@ -8,7 +8,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "node --test src/lib/*.test.ts"
+    "test": "node --test src/lib/*.test.ts",
+    "ios": "npm run build && cap sync ios && cap open ios"
   },
   "repository": {
     "type": "git",
@@ -17,6 +18,8 @@
   "dependencies": {
     "@astryxdesign/core": "^0.7.14",
     "@astryxdesign/theme-neutral": "^0.7.14",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/schibsted-grotesk": "^5.3.0",
     "@gsap/react": "^2.1.2",
@@ -39,6 +42,7 @@
   },
   "devDependencies": {
     "@astryxdesign/cli": "^0.7.14",
+    "@capacitor/cli": "^9.2.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",

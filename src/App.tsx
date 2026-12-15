@@ -125,7 +125,7 @@ export default function App() {
             <a href="#bench" className="sr-only bg-graphite px-4 py-2 font-bold text-paper focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[75]">
               Skip to your project
             </a>
-            <header className={cn("pointer-events-none fixed inset-x-0 top-0 z-[60] flex items-center justify-between gap-6 px-5 py-5 transition-colors duration-300 md:px-10", chrome)}>
+            <header className={cn("pointer-events-none fixed inset-x-0 top-0 z-[60] flex items-center justify-between gap-6 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-5 transition-colors duration-300 md:px-10", chrome)}>
               <Magnetic strength={0.2} className="pointer-events-auto">
                 <a href="#top" className="flex items-center gap-2 text-xl font-extrabold tracking-tight" data-cursor="Top">
                   <svg viewBox="0 0 20 20" aria-hidden className="size-5 fill-current">
@@ -174,7 +174,7 @@ export default function App() {
               <Workbench state={state} set={setState} ask={setAsking} />
             </main>
 
-            <footer data-tone="dark" className="foot relative isolate overflow-clip px-5 pt-24 pb-10 text-paper md:px-10 md:pt-32">
+            <footer data-tone="dark" className="foot relative isolate overflow-clip px-5 pt-24 pb-[max(2.5rem,env(safe-area-inset-bottom))] text-paper md:px-10 md:pt-32">
               <World kind="foot" />
               {/* The name, built as a staircase: one block per letter, each a step higher. */}
               <div aria-label="First Step" role="img" className="flex h-[34svh] items-end gap-1 md:h-[44svh]">

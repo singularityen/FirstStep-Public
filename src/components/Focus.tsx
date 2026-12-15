@@ -75,7 +75,7 @@ export function Focus({ state, timer, set }: Bench & { state: State; timer: Time
     >
       <Theme theme={pencilTheme} mode="dark">
         <World kind="timer" power={gone} />
-        <div ref={box} className="flex min-h-svh flex-col justify-between gap-8 p-5 md:p-10">
+        <div ref={box} className="flex min-h-svh flex-col justify-between gap-8 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] md:p-10">
           <div className="flex items-start justify-between gap-6">
             <h2 className="display max-w-4xl text-4xl md:text-6xl">{piece}</h2>
             <Avatar style="buddies" name="First Step" size={64} label="First Step buddy" />

@@ -162,3 +162,15 @@ html.custom-cursor :popover-open :is(input, textarea) {
     opacity: 0;
   }
 }
+
+/* Phone: no gray tap flash, no text inflation, no rubber-band, and 16px fields so iOS does not zoom on focus. */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+@media (pointer: coarse) {
+  input, textarea, select {
+    font-size: 16px;
+  }
+}

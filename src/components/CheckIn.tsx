@@ -58,7 +58,7 @@ export function CheckIn({ state, date, set, close }: Bench & { state: State; dat
     >
       <Theme theme={pencilTheme} mode="dark">
         <World kind="timer" power={total ? done / total : 0} />
-        <div ref={box} className="flex min-h-svh flex-col justify-between gap-8 p-5 md:p-10">
+        <div ref={box} className="flex min-h-svh flex-col justify-between gap-8 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] md:p-10">
           <div className="flex items-start justify-between gap-6">
             <p className="text-xl font-semibold">
               {state.project}

@@ -42,3 +42,15 @@ The photographs are CC0 pictures from Wikimedia Commons, stored in `public/pics/
 Animations respect the system "reduce motion" setting.
 
 The earlier "Prototype & Test" workshop app is kept, unbuilt, in `legacy/workshop/`.
+
+## Run on an iPhone (sideload)
+
+Needs a Mac with Xcode (from the App Store) and a cable to the phone.
+
+1. `npm install`
+2. `npm run ios` builds the site, copies it into the Xcode project and opens Xcode.
+3. In Xcode: click the `App` project, then Signing & Capabilities, and pick your Apple ID as the Team. The bundle ID is `com.singularityen.firststep`; change it if Xcode says it is taken.
+4. On the phone turn on Settings > Privacy & Security > Developer Mode, plug it in, pick it at the top of Xcode and press Run.
+5. First launch: Settings > General > VPN & Device Management > trust your developer certificate.
+
+A free Apple ID installs expire after 7 days (press Run again). Repeat step 2 after every web change.
