@@ -45,7 +45,7 @@ The earlier "Prototype & Test" workshop app is kept, unbuilt, in `legacy/worksho
 
 ## Run on an iPhone (sideload)
 
-Works on iPhone (and iPad) with iOS 16 or newer. Tested on an iPhone 16e (iOS 27) and the iOS 26 and 27 simulators. The animated shader backgrounds need WebGPU (iOS 26 and newer); on older iOS they fall back to flat colors and everything else works the same. Portrait only on iPhone.
+Needs iOS 26 or newer (iPhone and iPad), because the animated shader backgrounds use WebGPU. Tested on an iPhone 16e (iOS 27) and the iOS 26 and 27 simulators. Portrait only on iPhone.
 
 Needs a Mac with Xcode (from the App Store) and a cable to the phone.
 
