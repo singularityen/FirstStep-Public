@@ -65,10 +65,24 @@ struct Site: NSViewRepresentable {
         let view = WKWebView(frame: .zero, configuration: config)
         view.load(URLRequest(url: URL(string: "firststep://app/")!))
         if CommandLine.arguments.contains("--check") { check(view) }
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--eval"), i + 1 < args.count { evaluate(view, file: args[i + 1]) }
         return view
     }
 
     func updateNSView(_ view: WKWebView, context: Context) {}
+
+    // Test hook: run a script file (an async function body) in the page after it has loaded and print
+    // what it returns. Used to measure frame rate in the real WebKit with the real GPU.
+    func evaluate(_ view: WKWebView, file: String) {
+        let source = (try? String(contentsOfFile: file, encoding: .utf8)) ?? "return 'no script'"
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+            view.callAsyncJavaScript(source, arguments: [:], in: nil, in: .page) { result in
+                print(result)
+                NSApp.terminate(nil)
+            }
+        }
+    }
 
     // Self-check: did the page render, and did the last run's localStorage write survive a relaunch?
     func check(_ view: WKWebView) {

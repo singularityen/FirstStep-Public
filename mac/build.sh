@@ -8,7 +8,9 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 mkdir "$tmp/src"
-git -C "$repo" archive "${1:-HEAD}" -o "$tmp/src.tar"
+# No argument: the current branch including uncommitted changes (stash create makes a commit without touching the tree).
+ref=${1:-$(git -C "$repo" stash create)}
+git -C "$repo" archive "${ref:-HEAD}" -o "$tmp/src.tar"
 tar -xf "$tmp/src.tar" -C "$tmp/src"
 ln -s "$repo/node_modules" "$tmp/src/node_modules"
 (cd "$tmp/src" && npm run build)
