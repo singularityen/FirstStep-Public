@@ -188,7 +188,7 @@ export default function App() {
                     <span
                       key={i}
                       aria-hidden
-                      className={cn("mark-block flex flex-1 items-end justify-center pb-[0.6vw] transition-[translate] duration-300 hover:-translate-y-3", i > 5 ? "bg-pencil text-graphite" : "bg-paper text-graphite")}
+                      className={cn("mark-block flex flex-1 items-end justify-center pb-[2.4vw] transition-[translate] duration-300 hover:-translate-y-3", i > 5 ? "bg-pencil text-graphite" : "bg-paper text-graphite")}
                       style={{ height: `${40 + (i / (MARK.length - 1)) * 60}%` }}
                     >
                       <span className="display text-[8.5vw] leading-[0.8]">{ch}</span>
