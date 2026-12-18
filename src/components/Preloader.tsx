@@ -124,13 +124,13 @@ export function Preloader({ onDone }: { onDone: () => void }) {
       <button
         type="button"
         onClick={() => timeline.current?.seek("exit")}
-        className="pre-skip absolute top-0 right-0 z-10 px-5 py-5 text-sm font-semibold text-lead hover:text-graphite focus-visible:text-graphite md:px-10"
+        className="pre-skip absolute top-0 right-0 z-10 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-5 text-sm font-semibold text-lead hover:text-graphite focus-visible:text-graphite md:px-10"
       >
         Skip
       </button>
       <div aria-hidden className="pre-content relative flex h-full flex-col justify-end gap-8 px-5 pb-10 text-graphite md:px-10 md:pb-14">
         {/* The name, laid out exactly like the header logo in App (same padding, size, glyph). */}
-        <div className="absolute top-0 left-0 px-5 py-5 md:px-10">
+        <div className="absolute top-0 left-0 px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-5 md:px-10">
           <p className="pre-name flex items-center gap-2 text-xl font-extrabold tracking-tight whitespace-nowrap">
             <svg viewBox="0 0 20 20" className="pre-glyph size-5 fill-current">
               <path d="M0 20V10h10V0h10v20z" />
