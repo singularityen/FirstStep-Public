@@ -9,7 +9,7 @@ const lazy = { type: "mouse-position", smoothing: 0.6, momentum: 0.1 } as const
 // hard pixel edges. Dither cells are counted in canvas pixels, so a world drawn 1/n size with
 // pixelSize 1 shows the same n-pixel cells as full size with pixelSize n, at 1/n² the GPU work.
 // Worlds with thin lines (grid, ruled, foot) stay full size so the lines stay sharp.
-const SHRINK: Record<WorldKind, number> = { stage: 4, dots: 2, grid: 1, scribble: 3, ruled: 1, timer: 5, foot: 1 }
+const SHRINK: Record<WorldKind, number> = { stage: 2, dots: 1, grid: 1, scribble: 2, ruled: 1, timer: 3, foot: 1 }
 
 // Print, not glow: every world is flat colour plus one printing process that answers the pointer.
 function stack(kind: WorldKind, power: number): ReactNode {
