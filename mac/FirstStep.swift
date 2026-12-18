@@ -1,6 +1,7 @@
 // Mac window around the built site. Files are served from the app bundle on firststep://app/.
 import SwiftUI
 import UniformTypeIdentifiers
+import UserNotifications
 import WebKit
 
 final class Files: NSObject, WKURLSchemeHandler {
@@ -22,10 +23,45 @@ final class Files: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
 }
 
+// The page sends its whole reminder list (src/lib/notify.ts); each message replaces what was scheduled.
+final class Notifier: NSObject, WKScriptMessageHandler, UNUserNotificationCenterDelegate {
+    static let shared = Notifier()
+    let center = UNUserNotificationCenter.current()
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let notes = (message.body as? [String: Any])?["notes"] as? [[String: Any]] else { return }
+        center.delegate = self
+        guard !notes.isEmpty else { return center.removeAllPendingNotificationRequests() }
+        // Asks once; after that the answer is remembered by macOS.
+        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            guard granted else { return }
+            self.center.removeAllPendingNotificationRequests()
+            for n in notes {
+                guard let id = n["id"] as? Int, let at = n["at"] as? Double else { continue }
+                let content = UNMutableNotificationContent()
+                content.title = n["title"] as? String ?? ""
+                content.body = n["body"] as? String ?? ""
+                content.sound = .default
+                let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second],
+                                                           from: Date(timeIntervalSince1970: at / 1000))
+                self.center.add(UNNotificationRequest(identifier: "firststep-\(id)", content: content,
+                                                      trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
+            }
+        }
+    }
+
+    // Without this macOS stays quiet while the app is in front.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
+        done([.banner, .sound])
+    }
+}
+
 struct Site: NSViewRepresentable {
     func makeNSView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(Files(), forURLScheme: "firststep")
+        config.userContentController.add(Notifier.shared, name: "notify")
         let view = WKWebView(frame: .zero, configuration: config)
         view.load(URLRequest(url: URL(string: "firststep://app/")!))
         if CommandLine.arguments.contains("--check") { check(view) }
@@ -41,13 +77,24 @@ struct Site: NSViewRepresentable {
                 (() => {
                   const before = localStorage.getItem('firststep.check')
                   localStorage.setItem('firststep.check', 'kept')
+                  const post = window.webkit?.messageHandlers?.notify?.postMessage.bind(window.webkit.messageHandlers.notify)
+                  post?.({ notes: [{ id: 1, at: Date.now() + 86400000, title: 'check', body: 'check' }] })
                   return JSON.stringify({ text: document.body.innerText.length, gpu: !!navigator.gpu,
-                    canvases: document.querySelectorAll('canvas').length, before })
+                    canvases: document.querySelectorAll('canvas').length, before, bridge: !!post })
                 })()
                 """) { result, error in
                 print(result ?? error as Any)
-                // Give WebKit time to flush storage before quitting.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { NSApp.terminate(nil) }
+                // Did the reminder reach macOS? Then clear it so the check never fires a real one.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                    UNUserNotificationCenter.current().getPendingNotificationRequests { pending in
+                        print("pending reminders:", pending.count)
+                        DispatchQueue.main.async {
+                            view.evaluateJavaScript("window.webkit.messageHandlers.notify.postMessage({ notes: [] })")
+                            // Give WebKit time to flush storage before quitting.
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { NSApp.terminate(nil) }
+                        }
+                    }
+                }
             }
         }
     }

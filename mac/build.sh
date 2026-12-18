@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds a git ref of the site (default v6) into "/Applications/First Step.app".
+# Builds a git ref of the site (default: the current branch) into "/Applications/First Step.app".
 # Needs npm install done here and Xcode. Usage: sh mac/build.sh [ref]
 set -eu
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -7,7 +7,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
 mkdir "$tmp/src"
-git -C "$repo" archive "${1:-v6}" -o "$tmp/src.tar"
+git -C "$repo" archive "${1:-HEAD}" -o "$tmp/src.tar"
 tar -xf "$tmp/src.tar" -C "$tmp/src"
 ln -s "$repo/node_modules" "$tmp/src/node_modules"
 (cd "$tmp/src" && npm run build)
