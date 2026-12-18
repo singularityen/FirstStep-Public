@@ -18,6 +18,8 @@ import { ResetButton, Workbench } from "@/components/Workbench"
 import { World } from "@/components/World"
 import { cn } from "@/lib/utils"
 import { gsap, ScrollTrigger, SplitText, useGSAP, MOTION_OK, motionOk } from "@/lib/gsap"
+import { deliver } from "@/lib/deliver"
+import { notes } from "@/lib/notify"
 import { isoDay, load, pending, progress, save, step, type State } from "@/lib/state"
 import { pencilTheme } from "@/lib/theme"
 
@@ -68,6 +70,7 @@ export default function App() {
   const where = useWhere()
 
   useEffect(() => setSaved(save(storage(), state)), [state])
+  useEffect(() => deliver(notes(state, Date.now())), [state])
 
   // Lenis runs on GSAP's ticker so smooth scroll and ScrollTrigger share one clock.
   useEffect(() => {
