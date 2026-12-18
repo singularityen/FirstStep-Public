@@ -31,8 +31,8 @@ final class Notifier: NSObject, WKScriptMessageHandler, UNUserNotificationCenter
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let notes = (message.body as? [String: Any])?["notes"] as? [[String: Any]] else { return }
         center.delegate = self
-        guard !notes.isEmpty else { return center.removeAllPendingNotificationRequests() }
-        // Asks once; after that the answer is remembered by macOS.
+        // The page sends a list at every launch, even an empty one, so macOS shows its own
+        // Allow / Don't Allow dialog on the first launch. After that the answer is remembered.
         center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
             guard granted else { return }
             self.center.removeAllPendingNotificationRequests()
