@@ -70,7 +70,10 @@ export default function App() {
   const where = useWhere()
 
   useEffect(() => setSaved(save(storage(), state)), [state])
-  useEffect(() => deliver(notes(state, Date.now())), [state])
+  // After the intro, so the system's permission dialog does not cover it.
+  useEffect(() => {
+    if (ready) deliver(notes(state, Date.now()))
+  }, [state, ready])
 
   // Lenis runs on GSAP's ticker so smooth scroll and ScrollTrigger share one clock.
   useEffect(() => {
